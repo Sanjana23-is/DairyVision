@@ -56,7 +56,7 @@ def create_farm(
     payload: FarmCreate,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> FarmResponse:
+) -> Any:
     return service.create_owned(Farm, user_id, **payload.model_dump(exclude_none=True))
 
 
@@ -64,7 +64,7 @@ def create_farm(
 def list_farms(
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> list[FarmResponse]:
+) -> Any:
     return service.list_owned(Farm, user_id)
 
 
@@ -73,7 +73,7 @@ def get_farm(
     farm_id: str,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> FarmResponse:
+) -> Any:
     farm = service.get_owned(Farm, user_id, farm_id)
     if farm is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm not found")
@@ -87,7 +87,7 @@ def update_farm(
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
     db: Session = Depends(get_db),
-) -> FarmResponse:
+) -> Any:
     update_data = payload.model_dump(exclude_unset=True)
     farm = service.get_owned(Farm, user_id, farm_id)
     if farm is None:
@@ -153,7 +153,7 @@ def create_cow(
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
     db: Session = Depends(get_db),
-) -> CowResponse:
+) -> Any:
     try:
         return service.create_owned(Cow, user_id, **payload.model_dump(exclude_none=True))
     except IntegrityError:
@@ -169,7 +169,7 @@ def list_cows(
     farm_id: Optional[str] = Query(default=None),
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> list[CowResponse]:
+) -> Any:
     cows = service.list_owned(Cow, user_id)
     if farm_id is not None:
         cows = [cow for cow in cows if cow.farm_id == farm_id]
@@ -180,7 +180,7 @@ def list_cows(
 def list_breeds(
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-) -> list[BreedResponse]:
+) -> Any:
     return list_active_breeds(db)
 
 
@@ -189,7 +189,7 @@ def get_cow(
     cow_id: str,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> CowResponse:
+) -> Any:
     cow = service.get_owned(Cow, user_id, cow_id)
     if cow is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cow not found")
@@ -203,7 +203,7 @@ def update_cow(
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
     db: Session = Depends(get_db),
-) -> CowResponse:
+) -> Any:
     try:
         cow = service.update_owned(Cow, user_id, cow_id, **payload.model_dump(exclude_unset=True))
     except IntegrityError:
@@ -233,7 +233,7 @@ def create_daily_observation(
     payload: ObservationCreate,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-) -> ObservationResponse:
+) -> Any:
     service = ObservationService(db)
     try:
         return service.create_observation(user_id, payload)
@@ -248,7 +248,7 @@ def list_daily_observations(
     farm_id: Optional[str] = Query(default=None),
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-) -> list[ObservationResponse]:
+) -> Any:
     service = ObservationService(db)
     return service.list_observations(user_id, farm_id=farm_id)
 
@@ -258,7 +258,7 @@ def get_daily_observation(
     observation_id: str,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-) -> ObservationResponse:
+) -> Any:
     service = ObservationService(db)
     observation = service.get_observation(user_id, observation_id)
     if observation is None:
@@ -272,7 +272,7 @@ def update_daily_observation(
     payload: ObservationUpdate,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-) -> ObservationResponse:
+) -> Any:
     service = ObservationService(db)
     try:
         observation = service.update_observation(user_id, observation_id, payload)
@@ -302,7 +302,7 @@ def create_activity_log(
     payload: ActivityLogCreate,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> ActivityLogResponse:
+) -> Any:
     return service.create_owned(ActivityLog, user_id, **payload.model_dump(exclude_none=True))
 
 
@@ -310,7 +310,7 @@ def create_activity_log(
 def list_activity_logs(
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> list[ActivityLogResponse]:
+) -> Any:
     return service.list_owned(ActivityLog, user_id)
 
 
@@ -319,7 +319,7 @@ def get_activity_log(
     activity_log_id: str,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> ActivityLogResponse:
+) -> Any:
     activity_log = service.get_owned(ActivityLog, user_id, activity_log_id)
     if activity_log is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Activity log not found")
@@ -332,7 +332,7 @@ def update_activity_log(
     payload: ActivityLogUpdate,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> ActivityLogResponse:
+) -> Any:
     activity_log = service.update_owned(ActivityLog, user_id, activity_log_id, **payload.model_dump(exclude_unset=True))
     if activity_log is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Activity log not found")
@@ -358,7 +358,7 @@ def list_milk_predictions(
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
     db: Session = Depends(get_db),
-) -> list[MilkPredictionResponse]:
+) -> Any:
     predictions = service.list_owned(MilkPrediction, user_id)
     if farm_id is not None:
         cow_ids = {cow.id for cow in db.query(Cow).filter(Cow.farm_id == farm_id).all()}
@@ -371,7 +371,7 @@ def get_milk_prediction(
     prediction_id: str,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> MilkPredictionResponse:
+) -> Any:
     prediction = service.get_owned(MilkPrediction, user_id, prediction_id)
     if prediction is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Milk prediction not found")
@@ -394,7 +394,7 @@ def create_recommendation(
     payload: RecommendationCreate,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> RecommendationResponse:
+) -> Any:
     return service.create_owned(Recommendation, user_id, **payload.model_dump(exclude_none=True))
 
 
@@ -407,7 +407,7 @@ def list_recommendations(
     search: Optional[str] = Query(None),
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
-) -> list[RecommendationResponse]:
+) -> Any:
     query = scope_query(db.query(Recommendation), Recommendation, user_id)
 
     if isinstance(farm_id, str) and farm_id.strip():
@@ -503,7 +503,7 @@ def delete_recommendation(
 def get_preference(
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> UserPreferenceResponse:
+) -> Any:
     preference = service.list_owned(UserPreference, user_id)
     if not preference:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Preferences not found")
@@ -515,7 +515,7 @@ def create_preference(
     payload: UserPreferenceCreate,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> UserPreferenceResponse:
+) -> Any:
     return service.create_owned(UserPreference, user_id, **payload.model_dump(exclude_none=True))
 
 
@@ -524,11 +524,13 @@ def update_preference(
     payload: UserPreferenceUpdate,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
-) -> UserPreferenceResponse:
+) -> Any:
     existing = service.list_owned(UserPreference, user_id)
     if not existing:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Preferences not found")
     preference = service.update_owned(UserPreference, user_id, existing[0].id, **payload.model_dump(exclude_unset=True))
+    if preference is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Preferences not found")
     return preference
 
 

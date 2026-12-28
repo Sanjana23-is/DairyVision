@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
-from typing import Optional
+from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import case, func
@@ -151,7 +151,7 @@ class DashboardService:
             .all()
         )
 
-        recent_recommendations = (
+        recent_recommendations_rows = (
             self.db.query(Recommendation)
             .filter(Recommendation.farm_id == farm_id)
             .order_by(Recommendation.created_at.desc())
@@ -160,7 +160,7 @@ class DashboardService:
         )
         lang = get_user_language(self.db, user_id)
         if lang != "en":
-            recent_recommendations = [
+            recent_recommendations: list[Any] = [
                 SimpleNamespace(
                     **localize_recommendation_dict(
                         {
@@ -175,8 +175,10 @@ class DashboardService:
                         lang,
                     )
                 )
-                for rec in recent_recommendations
+                for rec in recent_recommendations_rows
             ]
+        else:
+            recent_recommendations = list(recent_recommendations_rows)
 
         recent_observations = (
             self.db.query(DailyObservation)

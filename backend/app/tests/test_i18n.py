@@ -128,10 +128,12 @@ def test_get_user_language_and_cached_explainability_localization(db_session, cu
 
     svc = ExplainabilityService(db_session)
     localized = svc.explain(user_id=current_user_id, prediction_id=pred.id)
+    assert localized.details is not None
     assert "दैनिक चारा" in localized.details["features"][0]["display_name"]
     assert "नोट:" in localized.details["summary_narrative"]
     # Original cached DB row must remain untouched
     db_session.refresh(cached)
+    assert cached.details is not None
     assert cached.details["summary_narrative"] == "English cached narrative"
 
     # Health Alert enrichment in Hindi
@@ -152,7 +154,9 @@ def test_get_user_language_and_cached_explainability_localization(db_session, cu
 
     enriched = HealthAlertService(db_session).enrich_health_alert_response(alert)
     assert enriched.risk_display_name == translate("alert.name_temp", "hi")
+    assert enriched.evidence is not None
     assert translate("ev.body_temp", "hi") in enriched.evidence
+    assert enriched.recommended_actions is not None
     assert enriched.recommended_actions[0] == translate("alert.act_temp_1", "hi")
 
     # Recommendations generated in Hindi
