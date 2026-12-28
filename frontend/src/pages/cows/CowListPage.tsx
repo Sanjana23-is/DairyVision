@@ -13,6 +13,7 @@ import { fetchHealthAlerts } from "@/services/healthAlert";
 import DashboardLayout from "@/layouts/DashboardLayout";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { formatAgeLocalized, translateBreed, translateCowName } from "@/utils/localize";
 import AddCowDialog from "@/components/cows/AddCowDialog";
 import EditCowDialog from "@/components/cows/EditCowDialog";
 import DeleteCowDialog from "@/components/cows/DeleteCowDialog";
@@ -60,7 +61,7 @@ export default function CowListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { currentFarmId, currentFarmName } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const farmId = currentFarmId || localStorage.getItem("current_farm_id");
 
   const [search, setSearch] = useState("");
@@ -166,12 +167,12 @@ export default function CowListPage() {
     return (
       <DashboardLayout>
         <div className="mx-auto max-w-7xl rounded-3xl border border-amber-200 bg-amber-50 p-6 shadow-sm text-amber-900">
-          <p className="font-bold text-sm">No farm is currently active.</p>
+          <p className="font-bold text-sm">{t("cows.no_active_farm", "No farm is currently active.")}</p>
           <p className="text-xs text-amber-700 mt-1">
-            Please choose a farm from the Farms page to manage cattle.
+            {t("cows.no_active_desc", "Please choose a farm from the Farms page to manage cattle.")}
           </p>
           <Link to="/farms" className="inline-block mt-3 rounded-2xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm">
-            Go to Farms Page
+            {t("cows.go_to_farms", "Go to Farms Page")}
           </Link>
         </div>
       </DashboardLayout>
@@ -228,7 +229,7 @@ export default function CowListPage() {
             <div>
               <div className="text-xs font-bold text-slate-500 dark:text-[#A1A1AA] uppercase tracking-wider">{t("cows.avg_weight", "AVG WEIGHT")}</div>
               <div className="mt-1 text-3xl font-black text-slate-900 dark:text-[#F4F4F5]">
-                {avgWeight ? `${avgWeight} kg` : "—"}
+                {avgWeight ? `${avgWeight} ${t("common.kg_unit", "kg")}` : "—"}
               </div>
               <p className="mt-1 text-xs text-slate-400 dark:text-[#A1A1AA]">{t("cows.herd_weight_estimate", "Herd weight estimate")}</p>
             </div>
@@ -265,7 +266,7 @@ export default function CowListPage() {
             <option value="" className="dark:bg-[#151719] dark:text-[#F4F4F5]">{t("cows.all_breeds", "All Breeds")}</option>
             {breeds.map((b) => (
               <option key={b} value={b} className="dark:bg-[#151719] dark:text-[#F4F4F5]">
-                {breedName(b)}
+                {translateBreed(breedName(b), language)}
               </option>
             ))}
           </select>
@@ -276,27 +277,27 @@ export default function CowListPage() {
             className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] px-3 py-2 text-xs text-slate-800 dark:text-[#F4F4F5] shadow-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
             <option value="" className="dark:bg-[#151719] dark:text-[#F4F4F5]">{t("cows.all_statuses", "All Statuses")}</option>
-            <option value="active" className="dark:bg-[#151719] dark:text-[#F4F4F5]">Active</option>
-            <option value="dry" className="dark:bg-[#151719] dark:text-[#F4F4F5]">Dry</option>
-            <option value="sick" className="dark:bg-[#151719] dark:text-[#F4F4F5]">Sick</option>
-            <option value="deceased" className="dark:bg-[#151719] dark:text-[#F4F4F5]">Deceased</option>
-            <option value="sold" className="dark:bg-[#151719] dark:text-[#F4F4F5]">Sold</option>
+            <option value="active" className="dark:bg-[#151719] dark:text-[#F4F4F5]">{t("cow_status.active", "Active")}</option>
+            <option value="dry" className="dark:bg-[#151719] dark:text-[#F4F4F5]">{t("cow_status.dry", "Dry")}</option>
+            <option value="sick" className="dark:bg-[#151719] dark:text-[#F4F4F5]">{t("cow_status.sick", "Sick")}</option>
+            <option value="deceased" className="dark:bg-[#151719] dark:text-[#F4F4F5]">{t("cow_status.deceased", "Deceased")}</option>
+            <option value="sold" className="dark:bg-[#151719] dark:text-[#F4F4F5]">{t("cow_status.sold", "Sold")}</option>
           </select>
         </div>
 
         {/* Table Container */}
         <div className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] shadow-sm">
           {isLoading ? (
-            <div className="p-8 text-center text-slate-500 dark:text-[#A1A1AA] text-xs font-semibold">Loading cattle herd...</div>
+            <div className="p-8 text-center text-slate-500 dark:text-[#A1A1AA] text-xs font-semibold">{t("cows.loading", "Loading cattle herd...")}</div>
           ) : isError ? (
             <div className="p-6 text-rose-600 dark:text-rose-400 text-xs font-semibold">
-              Error loading cattle: {(error as any)?.message ?? "Failed to load"}
+              {t("cows.load_error", "Error loading cattle: {msg}", { msg: (error as any)?.message ?? "Failed to load" })}
             </div>
           ) : filteredCows.length === 0 ? (
             <div className="p-12 text-center text-slate-600 dark:text-[#A1A1AA] space-y-3">
-              <p className="text-base font-bold text-slate-900 dark:text-[#F4F4F5]">No cattle found</p>
+              <p className="text-base font-bold text-slate-900 dark:text-[#F4F4F5]">{t("cows.none_found", "No cattle found")}</p>
               <p className="text-xs text-slate-500 dark:text-[#A1A1AA]">
-                Add a new cow to this farm or adjust your search and breed filter.
+                {t("cows.none_found_hint", "Add a new cow to this farm or adjust your search and breed filter.")}
               </p>
               <button
                 type="button"
@@ -333,22 +334,22 @@ export default function CowListPage() {
                       <div className="flex items-center gap-2">
                         <span>🐄</span>
                         <div>
-                          <div className="text-sm font-bold text-slate-950 dark:text-[#F4F4F5]">{c.name || c.tag || "Unnamed Cow"}</div>
-                          <div className="text-[11px] font-mono text-slate-400 dark:text-[#A1A1AA]">Tag: {c.tag || c.id.slice(0, 8)}</div>
+                          <div className="text-sm font-bold text-slate-950 dark:text-[#F4F4F5]">{c.name ? translateCowName(c.name, language) : (c.tag ? translateCowName(c.tag, language) : t("cows.unnamed", "Unnamed Cow"))}</div>
+                          <div className="text-[11px] font-mono text-slate-400 dark:text-[#A1A1AA]">{t("cows.tag_prefix", "Tag: {tag}", { tag: c.tag || c.id.slice(0, 8) })}</div>
                         </div>
                       </div>
                     </td>
 
                     <td className="px-4 py-4 font-medium text-slate-800 dark:text-[#F4F4F5]">
-                      {c.breed_name || breedName(c.breed) || "—"}
+                      {translateBreed(c.breed_name || breedName(c.breed), language) || "—"}
                     </td>
 
                     <td className="px-4 py-4 font-semibold text-slate-800 dark:text-[#F4F4F5]">
-                      {c.weight_kg ? `${c.weight_kg} kg` : "—"}
+                      {c.weight_kg ? `${c.weight_kg} ${t("common.kg_unit", "kg")}` : "—"}
                     </td>
 
                     <td className="px-4 py-4 font-medium text-slate-600 dark:text-[#A1A1AA]">
-                      {formatAge(c.age_months)}
+                      {formatAgeLocalized(c.age_months, language)}
                     </td>
 
                     <td className="px-4 py-4">
@@ -361,7 +362,7 @@ export default function CowListPage() {
                               : "bg-slate-100 dark:bg-[#1B1D20] text-slate-600 dark:text-[#A1A1AA]"
                         }`}
                       >
-                        ● {c.status ? c.status.toUpperCase() : "ACTIVE"}
+                        ● {t(`cow_status.${(c.status || "active").toLowerCase()}`, (c.status || "ACTIVE").toUpperCase()).toUpperCase()}
                       </span>
                     </td>
 
@@ -371,7 +372,7 @@ export default function CowListPage() {
                           to={`/cows/${c.id}`}
                           className="inline-flex items-center gap-1 rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3 py-1 text-xs font-semibold text-slate-700 dark:text-[#F4F4F5] hover:bg-slate-100 dark:hover:bg-[#222428] transition"
                         >
-                          <span>Open</span>
+                          <span>{t("cows.open", "Open")}</span>
                           <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
 
@@ -400,7 +401,7 @@ export default function CowListPage() {
                                   }}
                                   className="w-full px-3 py-2 hover:bg-slate-50 dark:hover:bg-[#222428] text-slate-800 dark:text-[#F4F4F5]"
                                 >
-                                  Edit Cow
+                                  {t("cows.edit_cow", "Edit Cow")}
                                 </button>
                                 <button
                                   type="button"
@@ -411,7 +412,7 @@ export default function CowListPage() {
                                   }}
                                   className="w-full px-3 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400"
                                 >
-                                  Delete Cow
+                                  {t("cows.delete_cow", "Delete Cow")}
                                 </button>
                               </div>
                             </>

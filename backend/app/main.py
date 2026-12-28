@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .api.v1.auth import router as auth_router
@@ -17,6 +17,7 @@ from .api.v1.what_if import router as what_if_router
 from .api.v1.dashboard import router as dashboard_router
 from .api.v1.dairy import router as dairy_router
 from .core.config import get_settings
+from .core.i18n import SUPPORTED_LANGUAGES, request_lang_ctx
 from .core.logging import configure_logging
 from .database.init_db import ensure_database_schema
 
@@ -40,6 +41,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def language_context_middleware(request: Request, call_next):
+    raw_lang = (request.headers.get("X-Language") or "").strip().lower()
+    if raw_lang in SUPPORTED_LANGUAGES:
+        token = request_lang_ctx.set(raw_lang)
+    else:
+        token = request_lang_ctx.set(None)
+    try:
+        return await call_next(request)
+    finally:
+        request_lang_ctx.reset(token)
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(observations_router, prefix="/api/v1")

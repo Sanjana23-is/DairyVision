@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { Mail, ArrowLeft, KeyRound } from "lucide-react";
 
 export function ForgotPasswordPage() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -20,7 +22,7 @@ export function ForgotPasswordPage() {
     setMessage("");
 
     if (!email.trim()) {
-      setError("Please provide your email address.");
+      setError(t("auth.err_email_req", "Please provide your email address."));
       return;
     }
 
@@ -28,14 +30,14 @@ export function ForgotPasswordPage() {
     try {
       await forgotPassword({ email: email.trim() });
       setMessage(
-        "If an account exists with this email, we have sent a password reset link to your inbox.",
+        t("auth.reset_sent", "If an account exists with this email, we have sent a password reset link to your inbox."),
       );
     } catch (err: any) {
       const detail = err.response?.data?.detail;
       setError(
         typeof detail === "string" && detail.trim()
           ? detail
-          : "We could not send a password reset request at the moment. Please try again.",
+          : t("auth.reset_err", "We could not send a password reset request at the moment. Please try again."),
       );
     } finally {
       setIsSubmitting(false);
@@ -44,26 +46,14 @@ export function ForgotPasswordPage() {
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-slate-950 font-sans text-slate-100 flex items-center justify-center">
-      {/* CINEMATIC FULL-VIEWPORT BACKGROUND VIDEO */}
       <DairyVideoBackground />
 
-      {/* MAIN CONTAINER */}
       <div className="relative z-10 w-full max-w-[1440px] mx-auto px-8 sm:px-12 lg:px-16 min-h-screen py-8 lg:py-12 flex flex-col justify-between">
-        
-        {/* TOP BRAND HEADER */}
         <div className="w-full flex items-center justify-between pt-2">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
-                <svg
-                  className="h-5 w-5 text-emerald-400"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
+                <svg className="h-5 w-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 6c0 0 2-2 5-2s5 2 5 2" />
                   <path d="M20 6c0 0-2-2-5-2s-5 2-5 2" />
                   <path d="M7 10h10" />
@@ -77,12 +67,11 @@ export function ForgotPasswordPage() {
               </span>
             </div>
             <p className="text-xs text-slate-300/80 pl-10 font-normal">
-              Smarter decisions. Healthier herds. Better farms.
+              {t("auth.tagline", "Smarter decisions. Healthier herds. Better farms.")}
             </p>
           </div>
         </div>
 
-        {/* CENTER CARD */}
         <div className="w-full my-auto py-8 flex items-center justify-center">
           <div className="w-full max-w-[440px] rounded-[20px] bg-white p-8 sm:p-9 shadow-2xl ring-1 ring-slate-900/5 text-slate-900">
             <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-slate-900 font-sans">
@@ -92,13 +81,13 @@ export function ForgotPasswordPage() {
                     <KeyRound className="h-5 w-5" />
                   </div>
                   <span className="text-[11.5px] font-semibold uppercase tracking-wider text-emerald-600">
-                    ACCOUNT RECOVERY
+                    {t("auth.recovery_badge", "ACCOUNT RECOVERY")}
                   </span>
                   <h2 className="text-[26px] font-bold tracking-tight text-slate-900 mt-1 leading-snug">
-                    Reset your password
+                    {t("auth.reset_title", "Reset your password")}
                   </h2>
                   <p className="text-[14px] font-normal text-slate-500 mt-1">
-                    Enter the email associated with your account and we'll send a password recovery link.
+                    {t("auth.reset_desc", "Enter the email associated with your account and we'll send a password recovery link.")}
                   </p>
                 </div>
 
@@ -116,7 +105,7 @@ export function ForgotPasswordPage() {
 
                 <Field>
                   <FieldLabel htmlFor="email" className="text-[13px] font-medium text-slate-700 mb-1.5 block">
-                    Email address
+                    {t("auth.email_label", "Email address")}
                   </FieldLabel>
                   <div className="relative">
                     <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
@@ -139,7 +128,9 @@ export function ForgotPasswordPage() {
                     disabled={isSubmitting}
                     className="h-12 w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium text-[15px] rounded-xl shadow-sm transition-all duration-150 border-0"
                   >
-                    {isSubmitting ? "Sending reset link..." : "Send reset link"}
+                    {isSubmitting
+                      ? t("auth.sending_reset", "Sending reset link...")
+                      : t("auth.send_reset", "Send reset link")}
                   </Button>
                 </Field>
 
@@ -149,7 +140,7 @@ export function ForgotPasswordPage() {
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-emerald-700 transition-colors"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Back to sign in</span>
+                    <span>{t("auth.back_signin", "Back to sign in")}</span>
                   </Link>
                 </div>
               </FieldGroup>
@@ -157,18 +148,15 @@ export function ForgotPasswordPage() {
           </div>
         </div>
 
-        {/* BOTTOM FOOTER / STATUS BAR */}
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 pb-2 text-xs font-normal text-slate-300/80">
           <div className="flex items-center gap-2 text-emerald-400 font-medium">
             <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Live farm intelligence</span>
+            <span>{t("auth.live_badge", "Live farm intelligence")}</span>
           </div>
-
           <p className="text-slate-300/70 font-normal">
-            &copy; {new Date().getFullYear()} DairyVision AI. All rights reserved.
+            &copy; {new Date().getFullYear()} DairyVision AI. {t("auth.rights", "All rights reserved.")}
           </p>
         </div>
-
       </div>
     </div>
   );

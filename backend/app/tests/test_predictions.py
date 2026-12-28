@@ -391,3 +391,140 @@ def test_list_milk_predictions_endpoint_serialization(db_session: Session, tmp_p
     assert pydantic_item.confidence_data_status is not None
 
 
+def test_prediction_auto_fetches_weather_for_farm_with_city_location(db_session: Session, tmp_path):
+    from unittest.mock import MagicMock
+
+    user_id = str(uuid4())
+    user = User(id=user_id, email=f"u{user_id}@example.com", full_name="Auto Weather Test")
+    db_session.add(user)
+    db_session.flush()
+    farm = Farm(
+        id=str(uuid4()),
+        name="City Farm",
+        location_city="Pune",
+        location_country="India",
+        timezone="Asia/Kolkata",
+        created_by=user.id,
+        latitude=None,
+        longitude=None,
+    )
+    db_session.add(farm)
+    db_session.flush()
+    cow = Cow(
+        id=str(uuid4()),
+        farm_id=farm.id,
+        tag_id="T-CITY",
+        owner_id=user.id,
+        created_by=user.id,
+        birth_date=date(2022, 1, 1),
+        weight_kg=500.0,
+    )
+    db_session.add(cow)
+    db_session.flush()
+    obs = DailyObservation(
+        id=str(uuid4()),
+        cow_id=cow.id,
+        observation_date=date.today(),
+        owner_id=user.id,
+        milk_produced_liters=21.0,
+        feed_quantity_kg=20.0,
+        weather_log_id=None,
+    )
+    db_session.add(obs)
+    db_session.commit()
+
+    def _fake_get_or_create(uid: str, fid: str, target_time: datetime):
+        wl = WeatherLog(
+            id=str(uuid4()),
+            farm_id=fid,
+            owner_id=uid,
+            temperature=26.0,
+            humidity=60.0,
+            rainfall=0.0,
+            wind_speed=2.0,
+            pressure=1012.0,
+            cloud_cover=20.0,
+            thi=74.0,
+            recorded_at=target_time,
+        )
+        db_session.add(wl)
+        db_session.commit()
+        db_session.refresh(wl)
+        return wl
+
+    mock_weather_service = MagicMock()
+    mock_weather_service.get_or_create_nearest_snapshot.side_effect = _fake_get_or_create
+
+    model_path = _make_dummy_model_path(tmp_path)
+    service = PredictionService(db_session, model_path=model_path, weather_service=mock_weather_service)
+
+    saved = service.predict_for_observation(user.id, obs.id)
+    assert saved.predicted_milk_yield is not None
+    mock_weather_service.get_or_create_nearest_snapshot.assert_called_once()
+    db_session.refresh(obs)
+    assert obs.weather_log_id is not None
+
+
+def test_prediction_rejects_dry_cow(db_session: Session, tmp_path):
+    user, farm, cow, obs = _create_owner_entities(db_session)
+    cow.status = "dry"
+    db_session.commit()
+
+    model_path = _make_dummy_model_path(tmp_path)
+    service = PredictionService(db_session, model_path=model_path)
+
+    import pytest
+    with pytest.raises(PredictionValidationError) as exc_info:
+        service.predict_for_observation(user.id, obs.id)
+    assert "Dry" in str(exc_info.value)
+
+
+def test_prediction_rejects_sold_and_deceased_cow(db_session: Session, tmp_path):
+    import pytest
+    user, farm, cow, obs = _create_owner_entities(db_session)
+    model_path = _make_dummy_model_path(tmp_path)
+    service = PredictionService(db_session, model_path=model_path)
+
+    for status in ("sold", "deceased"):
+        cow.status = status
+        db_session.commit()
+        with pytest.raises(PredictionValidationError) as exc_info:
+            service.predict_for_observation(user.id, obs.id)
+        assert status.capitalize() in str(exc_info.value)
+
+
+def test_prediction_allows_sick_cow_with_health_status_one(db_session: Session, tmp_path):
+    user, farm, cow, obs = _create_owner_entities(db_session)
+    cow.status = "sick"
+    obs.health_condition = "fever"
+    db_session.commit()
+
+    fv = FeatureEngineeringService(db_session).build_features_for_observation(user.id, obs.id)
+    assert fv.health_status == 1
+
+    model_path = _make_dummy_model_path(tmp_path)
+    service = PredictionService(db_session, model_path=model_path)
+    saved = service.predict_for_observation(user.id, obs.id)
+    assert saved.predicted_milk_yield is not None
+
+
+def test_health_status_uses_health_condition_normal_and_abnormal(db_session: Session):
+    user, farm, cow, obs = _create_owner_entities(db_session)
+
+    # 'normal' from UI form or CSV must be treated as healthy (0)
+    obs.health_condition = "normal"
+    obs.symptoms = {"condition": "normal"}
+    db_session.commit()
+    fv_normal = FeatureEngineeringService(db_session).build_features_for_observation(user.id, obs.id)
+    assert fv_normal.health_status == 0
+
+    # 'mastitis' from CSV (with no symptoms dict) must map to 1
+    obs.health_condition = "mastitis"
+    obs.symptoms = None
+    db_session.commit()
+    fv_mastitis = FeatureEngineeringService(db_session).build_features_for_observation(user.id, obs.id)
+    assert fv_mastitis.health_status == 1
+
+
+
+

@@ -65,6 +65,9 @@ def test_create_and_list_farms_api() -> None:
 
     payload_response = response.json()
     assert payload_response["name"] == payload["name"]
+    assert payload_response["description"] == payload["description"]
+    assert payload_response["location_city"] == payload["location_city"]
+    assert payload_response["location_country"] == payload["location_country"]
     assert payload_response["timezone"] == payload["timezone"]
     assert payload_response["created_by"] == test_user_id
 
@@ -72,6 +75,27 @@ def test_create_and_list_farms_api() -> None:
     assert list_response.status_code == 200, list_response.text
     assert len(list_response.json()) == 1
     assert list_response.json()[0]["name"] == payload["name"]
+    assert list_response.json()[0]["location_city"] == payload["location_city"]
+    assert list_response.json()[0]["location_country"] == payload["location_country"]
+
+    farm_id = payload_response["id"]
+    patch_response = client.patch(
+        f"/api/v1/farms/{farm_id}",
+        json={
+            "location_city": "Bengaluru",
+            "location_country": "India",
+            "description": "Updated description",
+            "latitude": 12.9716,
+            "longitude": 77.5946,
+        },
+    )
+    assert patch_response.status_code == 200, patch_response.text
+    patched = patch_response.json()
+    assert patched["location_city"] == "Bengaluru"
+    assert patched["location_country"] == "India"
+    assert patched["description"] == "Updated description"
+    assert patched["latitude"] == 12.9716
+    assert patched["longitude"] == 77.5946
 
     app.dependency_overrides.clear()
 

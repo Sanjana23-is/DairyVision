@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
+import logging
 import os
 from typing import List
 
@@ -9,6 +10,7 @@ import numpy as np
 
 from sqlalchemy.orm import Session
 
+from app.core.i18n import get_user_language, translate
 from app.exceptions import PredictionNotFound, PredictionValidationError
 from app.repositories.ownership import ensure_record_accessible
 from app.repositories.prediction_repository import PredictionRepository
@@ -17,12 +19,15 @@ from app.services.feature_engineering_service import FeatureEngineeringService
 from app.models import MilkPrediction, DailyObservation, Cow, Farm
 # defer importing config until runtime to avoid import-time package resolution issues
 
+logger = logging.getLogger(__name__)
+
 
 class PredictionService:
-    def __init__(self, db: Session, model_path: str | None = None) -> None:
+    def __init__(self, db: Session, model_path: str | None = None, weather_service=None) -> None:
         self.db = db
         self.repo = PredictionRepository(db)
         self.model_path = model_path
+        self.weather_service = weather_service
         self._model = None
 
     def _load_model(self):
@@ -38,7 +43,7 @@ class PredictionService:
             self._model = joblib.load(self.model_path)
         return self._model
 
-    def _feature_order(self, fv: FeatureVector) -> List[float]:
+    def _feature_order(self, fv: FeatureVector, lang: str = "en") -> List[float]:
         # Ensure exact ordering as training: config.ALL_FEATURES + engineered ordering
         # load canonical feature order from config at runtime
         from app.core.project_paths import ensure_project_root_on_path
@@ -50,11 +55,7 @@ class PredictionService:
             weather_feats = {"temperature", "humidity", "thi", "temp_humidity", "thi_squared", "feed_thi_interaction"}
             missing_weather = any(f in weather_feats for f in missing)
             if missing_weather:
-                msg = (
-                    "Cannot generate a prediction: missing required weather data. "
-                    "Weather data (temperature, humidity, THI) is required for prediction. "
-                    "Ensure the farm has valid geographic coordinates (latitude and longitude) set so weather can be retrieved."
-                )
+                msg = translate("pred.err_missing_weather", lang)
                 non_weather_missing = [f for f in missing if f not in weather_feats]
                 if non_weather_missing:
                     msg += f" Additional missing features: {', '.join(non_weather_missing)}."
@@ -66,14 +67,14 @@ class PredictionService:
 
         return [float(getattr(fv, feat)) for feat in CF]
 
-    def predict_value(self, feature_vector: FeatureVector) -> float:
+    def predict_value(self, feature_vector: FeatureVector, lang: str = "en") -> float:
         model = self._load_model()
         from app.core.project_paths import ensure_project_root_on_path
         ensure_project_root_on_path()
         from config import ALL_FEATURES as CF
         import pandas as pd
 
-        feature_vals = self._feature_order(feature_vector)
+        feature_vals = self._feature_order(feature_vector, lang=lang)
         if hasattr(model, "feature_names_in_"):
             try:
                 x = pd.DataFrame([feature_vals], columns=model.feature_names_in_)
@@ -164,17 +165,53 @@ class PredictionService:
         if cow.owner_id != user_id:
             raise PermissionError("User does not own this cow")
 
+        lang = get_user_language(self.db, user_id)
+        cow_status = (getattr(cow, "status", None) or "active").strip().lower()
+        cow_label = getattr(cow, "name", None) or getattr(cow, "tag_id", None) or "This cow"
+        if cow_status == "dry":
+            raise PredictionValidationError(translate("pred.err_dry", lang, cow=cow_label))
+        if cow_status in ("deceased", "sold"):
+            raise PredictionValidationError(
+                translate("pred.err_inactive", lang, cow=cow_label, status=cow_status.capitalize())
+            )
+
         farm = self.db.get(Farm, cow.farm_id)
         if farm is None:
             raise PredictionNotFound("Farm not found")
         ensure_record_accessible(farm, user_id)
+
+        # Backfill weather for observations created before the farm location was set
+        if (
+            self.weather_service is not None
+            and obs.weather_log_id is None
+            and (
+                (farm.latitude is not None and farm.longitude is not None)
+                or bool(getattr(farm, "location_city", None))
+            )
+        ):
+            try:
+                weather_time = datetime.combine(obs.observation_date, time(hour=12), tzinfo=timezone.utc)
+                weather_log = self.weather_service.get_or_create_nearest_snapshot(
+                    user_id, farm.id, weather_time
+                )
+                if weather_log is not None:
+                    obs.weather_log_id = weather_log.id
+                    self.db.commit()
+                    self.db.refresh(obs)
+            except Exception as exc:
+                logger.warning(
+                    "Could not auto-fetch weather for observation %s (farm %s): %s",
+                    obs.id,
+                    farm.id,
+                    exc,
+                )
 
         # Derive the feature vector server-side from observation/cow/weather
         feature_vector = FeatureEngineeringService(self.db).build_features_for_observation(
             user_id, observation_id
         )
 
-        predicted = self.predict_value(feature_vector)
+        predicted = self.predict_value(feature_vector, lang=lang)
         model_version = getattr(self._load_model(), "__version__", os.path.basename(self.model_path or "best_milk_model.pkl"))
 
         conf_score, conf_lower, conf_upper, conf_status = self._compute_confidence_interval(

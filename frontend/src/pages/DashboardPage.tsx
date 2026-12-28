@@ -6,6 +6,7 @@ import StatCard from "@/components/cards/StatCard";
 import MilkProductionChart, { type MilkChartPoint } from "@/components/charts/MilkProductionChart";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { formatLocalizedDate } from "@/utils/localize";
 import {
   fetchDashboardSummary,
   fetchDashboardTrends,
@@ -22,22 +23,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-function formatTrendLabel(dateString: string) {
-  try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
-    return d.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return dateString;
-  }
-}
-
 export function DashboardPage() {
   const { user, currentFarmId, currentFarmName } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const farmId = currentFarmId || localStorage.getItem("current_farm_id");
   const [executiveReportOpen, setExecutiveReportOpen] = useState(false);
   const navigate = useNavigate();
@@ -134,12 +122,12 @@ export function DashboardPage() {
       const pred = predTrendMap.get(dateStr) ?? null;
       return {
         date: dateStr,
-        label: formatTrendLabel(dateStr),
+        label: formatLocalizedDate(dateStr, language),
         actual: act !== null ? Number(act.toFixed(1)) : null,
         predicted: pred !== null ? Number(pred.toFixed(1)) : null,
       };
     });
-  }, [trends, activeCowCount]);
+  }, [trends, activeCowCount, language]);
 
   // AI Live Insights
   const aiInsights = useMemo(() => {
@@ -157,7 +145,7 @@ export function DashboardPage() {
         insights.push({
           icon: "🥛",
           title: t("nav.predictions", "Milk production"),
-          text: "Slightly below expected target",
+          text: t("dashboard.slightly_below", "Slightly below expected target"),
           link: "/predictions",
         });
       }
@@ -165,7 +153,7 @@ export function DashboardPage() {
       insights.push({
         icon: "🥛",
         title: t("nav.predictions", "Milk production"),
-        text: `Active herd of ${activeCowCount} cows monitored`,
+        text: t("dashboard.active_herd_monitored", "Active herd of {count} cows monitored", { count: activeCowCount }),
         link: "/predictions",
       });
     }
@@ -178,7 +166,7 @@ export function DashboardPage() {
       insights.push({
         icon: "🌡️",
         title: t("dashboard.thermal_conditions", "Thermal Conditions"),
-        text: "Heat stress alert zone (THI high)",
+        text: t("dashboard.heat_stress_zone", "Heat stress alert zone (THI high)"),
         link: "/explainability",
       });
     } else {
@@ -201,7 +189,7 @@ export function DashboardPage() {
       insights.push({
         icon: "🐄",
         title: t("dashboard.herd_health", "Herd Health"),
-        text: "All cows pass health checks",
+        text: t("dashboard.all_cows_pass", "All cows pass health checks"),
         link: "/health-alerts",
       });
     }
@@ -210,7 +198,7 @@ export function DashboardPage() {
   }, [actualMilkToday, expectedMilkToday, activeCowCount, summary, activeAlertsCount, t]);
 
   const displayedFarmName = currentFarmName || summary?.farm?.name || "Luna Farm";
-  const displayedUserName = user?.full_name || "Farm Manager";
+  const displayedUserName = user?.full_name || t("profile.farm_manager", "Farm Manager");
 
   const temp = summary?.todays_weather?.temperature ?? 26.0;
   const humidity = summary?.todays_weather?.humidity ?? 60.0;
@@ -249,11 +237,11 @@ export function DashboardPage() {
           {/* Loading / Error States */}
           {isSummaryLoading ? (
             <div className="rounded-2xl border border-slate-200/90 dark:border-[#27272A] bg-white dark:bg-[#151719] p-8 text-center text-xs font-semibold text-slate-500 dark:text-[#A1A1AA] shadow-xs">
-              Loading farm intelligence dashboard...
+              {t("dashboard.loading", "Loading farm intelligence dashboard...")}
             </div>
           ) : isSummaryError ? (
             <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-6 text-xs font-semibold text-rose-800 dark:text-rose-300 shadow-xs">
-              Unable to load farm intelligence: {(summaryError as any)?.message || "Network Error"}
+              {t("dashboard.load_error", "Error loading dashboard summary.")} {(summaryError as any)?.message || ""}
             </div>
           ) : (
             <>
@@ -269,7 +257,7 @@ export function DashboardPage() {
 
                 <StatCard
                   title={t("dashboard.milk_today", "MILK PRODUCED TODAY")}
-                  value={`${actualMilkToday.toFixed(1)} L`}
+                  value={`${actualMilkToday.toFixed(1)} ${t("common.l_short", "L")}`}
                   delta={t("dashboard.today_actual", "Today's actual yield")}
                   icon={<Droplet className="h-5 w-5" />}
                   onClick={() => navigate("/observations")}
@@ -277,7 +265,7 @@ export function DashboardPage() {
 
                 <StatCard
                   title={t("dashboard.expected_yield", "EXPECTED YIELD TODAY")}
-                  value={`${expectedMilkToday.toFixed(1)} L`}
+                  value={`${expectedMilkToday.toFixed(1)} ${t("common.l_short", "L")}`}
                   delta={t("dashboard.ai_yield_target", "AI model yield target")}
                   icon={<TrendingUp className="h-5 w-5" />}
                   onClick={() => navigate("/predictions")}
@@ -339,9 +327,9 @@ export function DashboardPage() {
                   </div>
 
                   <div className="mt-5 border-t border-slate-100 dark:border-[#27272A] pt-3.5 text-xs text-slate-500 dark:text-[#A1A1AA] flex items-center justify-between">
-                    <span className="font-medium">Thermal Snapshot:</span>
+                    <span className="font-medium">{t("dash.thermal_snapshot", "Thermal Snapshot:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F4F4F5]">
-                      {temp.toFixed(1)}°C • {humidity.toFixed(0)}% Humidity
+                      {temp.toFixed(1)}°C • {humidity.toFixed(0)}% {t("dash.humidity", "Humidity")}
                     </span>
                   </div>
                 </div>

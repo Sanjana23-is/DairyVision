@@ -12,12 +12,13 @@ import {
 } from "@/services/anomaly";
 import { fetchCows } from "@/services/cow";
 import { useLanguage } from "@/context/LanguageContext";
+import { formatLocalizedDate, translateAnomalyTag, translateCowName } from "@/utils/localize";
 
 export default function AnomalyDetectionPage() {
   const { currentFarmId } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const [severityFilter, setSeverityFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("unresolved");
@@ -81,13 +82,13 @@ export default function AnomalyDetectionPage() {
       qc.invalidateQueries({ queryKey: ["anomalies"] });
       setToast({
         type: "success",
-        message: `Herd scan completed! Evaluated ${res.scanned_observations} observations.`,
+        message: t("anomaly.scan_done", "Herd scan completed! Evaluated {count} observations.", { count: res.scanned_observations }),
       });
     },
     onError: (err: any) => {
       setToast({
         type: "error",
-        message: err?.message || "Failed to trigger anomaly scan.",
+        message: err?.message || t("anomaly.scan_err", "Failed to trigger anomaly scan."),
       });
     },
   });
@@ -99,14 +100,14 @@ export default function AnomalyDetectionPage() {
       qc.invalidateQueries({ queryKey: ["anomalies"] });
       setToast({
         type: "success",
-        message: "Anomaly marked as resolved.",
+        message: t("anomaly.resolve_done", "Anomaly marked as resolved."),
       });
       setSelectedRecord(null);
     },
     onError: (err: any) => {
       setToast({
         type: "error",
-        message: err?.message || "Failed to resolve anomaly.",
+        message: err?.message || t("anomaly.resolve_err", "Failed to resolve anomaly."),
       });
     },
   });
@@ -122,8 +123,8 @@ export default function AnomalyDetectionPage() {
   const topCows = summaryData?.top_anomalous_cows || [];
 
   function getCowDisplayName(cowId: string): string {
-    if (cowNameById[cowId]) return cowNameById[cowId];
-    return `Cow ${cowId.slice(0, 8)}`;
+    if (cowNameById[cowId]) return translateCowName(cowNameById[cowId], language);
+    return `${translateCowName("Cow", language)} ${cowId.slice(0, 8)}`;
   }
 
   function formatDate(isoString: string): string {
@@ -175,7 +176,7 @@ export default function AnomalyDetectionPage() {
               onClick={() => setToast(null)}
               className="text-xs text-slate-500 dark:text-[#A1A1AA] underline"
             >
-              Dismiss
+              {t("common.dismiss", "Dismiss")}
             </button>
           </div>
         ) : null}
@@ -251,7 +252,7 @@ export default function AnomalyDetectionPage() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-900 dark:text-[#F4F4F5]">
-                        🐄 {c.cow_name}
+                        🐄 {translateCowName(c.cow_name, language)}
                       </span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -266,7 +267,7 @@ export default function AnomalyDetectionPage() {
 
                     <div className="mt-3 space-y-1.5">
                       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#A1A1AA]">
-                        <span>Anomaly Risk Score</span>
+                        <span>{t("anomaly.risk_score_label", "Anomaly Risk Score")}</span>
                         <span className="font-bold text-slate-800 dark:text-[#F4F4F5]">{scorePct}%</span>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#151719]">
@@ -280,19 +281,19 @@ export default function AnomalyDetectionPage() {
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-1.5">
-                      {c.issue_tags.map((t) => (
+                      {c.issue_tags.map((tg) => (
                         <span
-                          key={t}
+                          key={tg}
                           className="rounded-lg bg-white dark:bg-[#151719] px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-[#A1A1AA] border border-slate-200 dark:border-[#27272A] shadow-2xs"
                         >
-                          {t}
+                          {translateAnomalyTag(tg, language)}
                         </span>
                       ))}
                     </div>
 
                     {c.last_observed_date ? (
                       <div className="mt-3 text-xs text-slate-400 dark:text-[#A1A1AA]/60">
-                        Last observed: {c.last_observed_date}
+                        {t("anomaly.last_observed", "Last observed: {date}", { date: formatLocalizedDate(c.last_observed_date, language) })}
                       </div>
                     ) : null}
                   </div>
@@ -316,7 +317,7 @@ export default function AnomalyDetectionPage() {
               >
                 {["All", "Normal", "Warning", "Critical"].map((s) => (
                   <option key={s} value={s}>
-                    Severity: {s}
+                    {t("anomaly.severity_prefix", "Severity: {level}", { level: t(`anomaly.sev_${s.toLowerCase()}`, s) })}
                   </option>
                 ))}
               </select>
@@ -326,15 +327,15 @@ export default function AnomalyDetectionPage() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3 py-2 text-xs text-slate-700 dark:text-[#F4F4F5] shadow-sm"
               >
-                <option value="unresolved">Active Anomalies</option>
-                <option value="resolved">Resolved Anomalies</option>
-                <option value="all">All Statuses</option>
+                <option value="unresolved">{t("anomaly.filter_active", "Active Anomalies")}</option>
+                <option value="resolved">{t("anomaly.filter_resolved", "Resolved Anomalies")}</option>
+                <option value="all">{t("anomaly.filter_all", "All Statuses")}</option>
               </select>
 
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search..."
+                placeholder={t("action.search", "Search...")}
                 className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3 py-2 text-xs text-slate-700 dark:text-[#F4F4F5] placeholder-slate-400 dark:placeholder-slate-500 shadow-sm"
               />
             </div>
@@ -342,16 +343,16 @@ export default function AnomalyDetectionPage() {
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] shadow-sm">
             {isTableLoading ? (
-              <div className="p-8 text-center text-slate-500 dark:text-[#A1A1AA]">Loading anomalies...</div>
+              <div className="p-8 text-center text-slate-500 dark:text-[#A1A1AA]">{t("anomaly.loading", "Loading anomalies...")}</div>
             ) : isError ? (
               <div className="p-6 text-rose-700 dark:text-rose-300">
-                Error loading anomalies: {(error as any)?.message}
+                {t("anomaly.load_error", "Error loading anomalies: {msg}", { msg: (error as any)?.message ?? "" })}
               </div>
             ) : anomalies.length === 0 ? (
               <div className="p-8 text-center text-slate-600 dark:text-[#A1A1AA]">
-                <p className="text-base font-medium">🌾 No anomalies detected!</p>
+                <p className="text-base font-medium">🌾 {t("anomaly.no_anomalies", "No anomalies detected!")}</p>
                 <p className="mt-1 text-sm text-slate-500 dark:text-[#A1A1AA]/80">
-                  All cow productivity and behavior patterns match normal expectations.
+                  {t("anomaly.all_normal", "All cow productivity and behavior patterns match normal expectations.")}
                 </p>
               </div>
             ) : (
@@ -387,7 +388,7 @@ export default function AnomalyDetectionPage() {
                                 : "bg-emerald-100 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
                             }`}
                           >
-                            {a.severity}
+                            {t(`anomaly.sev_${a.severity.toLowerCase()}`, a.severity)}
                           </span>
                         </td>
                         <td className="px-4 py-4 font-medium text-slate-800 dark:text-[#F4F4F5]">
@@ -400,13 +401,13 @@ export default function AnomalyDetectionPage() {
                                 key={tag}
                                 className="rounded bg-slate-100 dark:bg-[#1B1D20] px-2 py-0.5 text-xs text-slate-700 dark:text-[#A1A1AA]"
                               >
-                                {tag}
+                                {translateAnomalyTag(tag, language)}
                               </span>
                             ))}
                           </div>
                         </td>
                         <td className="px-4 py-4 text-slate-500 dark:text-[#A1A1AA]">
-                          {formatDate(a.detected_at)}
+                          {formatLocalizedDate(a.detected_at, language)}
                         </td>
                         <td className="px-4 py-4">
                           <span
@@ -516,7 +517,7 @@ export default function AnomalyDetectionPage() {
                 onClick={() => setSelectedRecord(null)}
                 className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-4 py-2 text-xs text-slate-700 dark:text-[#F4F4F5] hover:bg-slate-50 dark:hover:bg-[#151719]"
               >
-                Close
+                {t("common.close", "Close")}
               </button>
             </div>
           </div>

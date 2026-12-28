@@ -1,7 +1,9 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 
 export function AuthLoadingScreen() {
+  const { t } = useLanguage();
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-slate-950 text-slate-100 font-sans select-none">
       <div className="flex flex-col items-center gap-3">
@@ -20,7 +22,7 @@ export function AuthLoadingScreen() {
           </svg>
         </div>
         <p className="text-xs font-semibold text-slate-300 tracking-wide">
-          Validating workspace session...
+          {t("common.validating_session", "Validating workspace session...")}
         </p>
       </div>
     </div>

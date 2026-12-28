@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { useLanguage } from "@/context/LanguageContext";
 
 interface AuthShellProps {
   title: string;
@@ -7,6 +8,7 @@ interface AuthShellProps {
 }
 
 export function AuthShell({ title, subtitle, children }: AuthShellProps) {
+  const { t } = useLanguage();
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
@@ -17,15 +19,14 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
                 DairyVision AI
               </p>
               <h1 className="mt-4 text-3xl font-semibold">
-                Secure access to your dairy intelligence workspace.
+                {t("auth.shell_title", "Secure access to your dairy intelligence workspace.")}
               </h1>
               <p className="mt-4 max-w-md text-sm text-sky-100/90">
-                Manage your farm operations, monitor cattle health, and make
-                data-driven decisions with confidence.
+                {t("auth.shell_desc", "Manage your farm operations, monitor cattle health, and make data-driven decisions with confidence.")}
               </p>
             </div>
             <div className="rounded-2xl border border-white/20 bg-white/10 p-4 text-sm">
-              Trusted authentication for modern dairy operations.
+              {t("auth.shell_badge", "Trusted authentication for modern dairy operations.")}
             </div>
           </div>
 

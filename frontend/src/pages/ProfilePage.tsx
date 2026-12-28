@@ -4,12 +4,14 @@ import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { LANGUAGE_OPTIONS, SupportedLanguage } from "@/i18n/translations";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { User, Shield, Building, LogOut, ArrowLeft, Save, CheckCircle2, AlertCircle, Globe, Sun, Moon, Monitor, Palette } from "lucide-react";
+import { User, Shield, Building, LogOut, ArrowLeft, Save, CheckCircle2, AlertCircle, Globe, Sun, Moon, Monitor, Palette, Pencil, MapPin } from "lucide-react";
+import { fetchFarms, updateFarm, Farm, CreateFarmPayload } from "@/services/farm";
+import EditFarmDialog from "@/components/farms/EditFarmDialog";
 
 export function ProfilePage() {
-  const { user, currentFarmName, logout, updateUserProfile } = useAuth();
+  const { user, currentFarmId, currentFarmName, setCurrentFarm, logout, updateUserProfile } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
@@ -17,7 +19,35 @@ export function ProfilePage() {
 
   const [fullName, setFullName] = useState(user?.full_name || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isEditingFarm, setIsEditingFarm] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const { data: farms = [] } = useQuery<Farm[]>({
+    queryKey: ["farms"],
+    queryFn: fetchFarms,
+    staleTime: 1000 * 60,
+  });
+
+  const activeFarm = farms.find((f: Farm) => f.id === currentFarmId) || null;
+  const activeFarmLocation =
+    activeFarm && (activeFarm.location_city || activeFarm.location_country)
+      ? `${activeFarm.location_city ?? ""}${
+          activeFarm.location_city && activeFarm.location_country ? ", " : ""
+        }${activeFarm.location_country ?? ""}`
+      : null;
+
+  const updateFarmMut = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Partial<CreateFarmPayload> }) =>
+      updateFarm(id, payload),
+    onSuccess: (updatedFarm: Farm) => {
+      queryClient.invalidateQueries({ queryKey: ["farms"] });
+      if (updatedFarm.id === currentFarmId) {
+        setCurrentFarm(updatedFarm.id, updatedFarm.name ?? null);
+      }
+      setIsEditingFarm(false);
+      setFeedback({ type: "success", message: t("farm.updated_success", "Farm details updated successfully!") });
+    },
+  });
 
   useEffect(() => {
     if (user?.full_name) {
@@ -66,13 +96,13 @@ export function ProfilePage() {
               className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-[#A1A1AA] hover:text-slate-800 dark:hover:text-[#F4F4F5] mb-2 transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back</span>
+              <span>{t("action.back", "Back")}</span>
             </button>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-[#F4F4F5] tracking-tight">
-              User Profile & Account Settings
+              {t("profile.title", "User Profile & Account Settings")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-[#A1A1AA] mt-1">
-              Manage your personal identity, display name, and active workspace preferences.
+              {t("profile.subtitle", "Manage your personal identity, display name, and active workspace preferences.")}
             </p>
           </div>
         </div>
@@ -86,11 +116,11 @@ export function ProfilePage() {
             </div>
             <div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-[#F4F4F5]">
-                {user?.full_name || "Farm Manager"}
+                {user?.full_name || t("profile.farm_manager", "Farm Manager")}
               </h2>
               <p className="text-xs text-slate-500 dark:text-[#A1A1AA] font-medium mt-0.5">{user?.email || "N/A"}</p>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/20 mt-2">
-                Authenticated Account
+                {t("profile.auth_badge", "Authenticated Account")}
               </span>
             </div>
           </div>
@@ -120,7 +150,7 @@ export function ProfilePage() {
               {/* Editable Full Name Field */}
               <div className="space-y-1.5">
                 <label className="block font-bold text-slate-700 dark:text-[#F4F4F5]">
-                  Full Name <span className="text-rose-500">*</span>
+                  {t("profile.full_name", "Full Name")} <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -128,19 +158,19 @@ export function ProfilePage() {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Sanjana"
+                    placeholder={t("profile.name_placeholder", "e.g. Sanjana")}
                     className="h-11 w-full rounded-xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3.5 text-xs text-slate-900 dark:text-[#F4F4F5] font-semibold focus:border-emerald-600 dark:focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 transition"
                   />
                 </div>
                 <p className="text-[11px] text-slate-400 dark:text-[#A1A1AA] font-medium">
-                  This name will be displayed across dashboard greetings and reports.
+                  {t("profile.name_hint", "This name will be displayed across dashboard greetings and reports.")}
                 </p>
               </div>
 
               {/* Read-Only Email Field */}
               <div className="space-y-1.5">
                 <label className="block font-bold text-slate-700 dark:text-[#F4F4F5]">
-                  Email Address <span className="text-slate-400 dark:text-[#A1A1AA] font-normal">(Primary)</span>
+                  {t("profile.email_label", "Email Address")} <span className="text-slate-400 dark:text-[#A1A1AA] font-normal">{t("profile.primary", "(Primary)")}</span>
                 </label>
                 <div className="relative">
                   <input
@@ -151,14 +181,14 @@ export function ProfilePage() {
                   />
                 </div>
                 <p className="text-[11px] text-slate-400 dark:text-[#A1A1AA] font-medium">
-                  Email is linked to your authentication credentials.
+                  {t("profile.email_hint", "Email is linked to your authentication credentials.")}
                 </p>
               </div>
 
               {/* Language Preference Field */}
               <div className="space-y-1.5 sm:col-span-2">
                 <label className="block font-bold text-slate-700 dark:text-[#F4F4F5]">
-                  Language Preference
+                  {t("profile.lang_pref", "Language Preference")}
                 </label>
                 <div className="relative">
                   <Globe className="absolute left-3.5 top-3.5 h-4 w-4 text-emerald-600 dark:text-emerald-400 pointer-events-none" />
@@ -175,7 +205,7 @@ export function ProfilePage() {
                   </select>
                 </div>
                 <p className="text-[11px] text-slate-400 dark:text-[#A1A1AA] font-medium">
-                  Select your preferred language for navigation, buttons, and AI explainability labels.
+                  {t("profile.lang_hint", "Select your preferred language for navigation, buttons, and AI explainability labels.")}
                 </p>
               </div>
 
@@ -183,10 +213,10 @@ export function ProfilePage() {
               <div className="space-y-2 sm:col-span-2 rounded-2xl border border-slate-100 dark:border-[#27272A] bg-slate-50/70 dark:bg-[#1B1D20] p-4">
                 <div className="flex items-center gap-2 text-slate-700 dark:text-[#F4F4F5] font-bold text-xs">
                   <Palette className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>Theme & Appearance</span>
+                  <span>{t("profile.theme_title", "Theme & Appearance")}</span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-[#A1A1AA]">
-                  Choose your interface theme preference. System mode automatically matches your operating system.
+                  {t("profile.theme_hint", "Choose your interface theme preference. System mode automatically matches your operating system.")}
                 </p>
 
                 <div className="grid grid-cols-3 gap-3 pt-2">
@@ -200,7 +230,7 @@ export function ProfilePage() {
                     }`}
                   >
                     <Sun className="h-5 w-5 text-amber-500" />
-                    <span>Light Mode</span>
+                    <span>{t("profile.theme_light", "Light Mode")}</span>
                   </button>
 
                   <button
@@ -213,7 +243,7 @@ export function ProfilePage() {
                     }`}
                   >
                     <Moon className="h-5 w-5 text-emerald-400" />
-                    <span>Dark Mode</span>
+                    <span>{t("profile.theme_dark", "Dark Mode")}</span>
                   </button>
 
                   <button
@@ -226,30 +256,50 @@ export function ProfilePage() {
                     }`}
                   >
                     <Monitor className="h-5 w-5 text-sky-500" />
-                    <span>System Auto</span>
+                    <span>{t("profile.theme_system", "System Auto")}</span>
                   </button>
                 </div>
               </div>
 
               {/* Active Workspace Info */}
-              <div className="rounded-xl border border-slate-100 dark:border-[#27272A] bg-slate-50/60 dark:bg-[#1B1D20] p-4 space-y-1">
-                <div className="flex items-center gap-2 text-slate-400 dark:text-[#A1A1AA] font-bold uppercase tracking-wider text-[10px]">
-                  <Building className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Active Workspace</span>
+              <div className="rounded-xl border border-slate-100 dark:border-[#27272A] bg-slate-50/60 dark:bg-[#1B1D20] p-4 flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 text-slate-400 dark:text-[#A1A1AA] font-bold uppercase tracking-wider text-[10px]">
+                    <Building className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{t("profile.active_ws", "Active Workspace")}</span>
+                  </div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-[#F4F4F5] truncate">
+                    {currentFarmName || "No farm selected"}
+                  </p>
+                  {activeFarm && (
+                    <p className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-[#A1A1AA]">
+                      <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
+                      <span className="truncate">{activeFarmLocation || t("farm.location_not_added", "Location not added")}</span>
+                    </p>
+                  )}
                 </div>
-                <p className="text-sm font-bold text-slate-900 dark:text-[#F4F4F5] truncate">
-                  {currentFarmName || "No farm selected"}
-                </p>
+                {activeFarm && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingFarm(true)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-[#F4F4F5] hover:text-emerald-700 dark:hover:text-emerald-400 hover:border-emerald-300 transition"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>{t("farm.edit_short", "Edit")}</span>
+                  </button>
+                )}
               </div>
 
               {/* Account Role Info */}
               <div className="rounded-xl border border-slate-100 dark:border-[#27272A] bg-slate-50/60 dark:bg-[#1B1D20] p-4 space-y-1">
                 <div className="flex items-center gap-2 text-slate-400 dark:text-[#A1A1AA] font-bold uppercase tracking-wider text-[10px]">
                   <Shield className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Account Role</span>
+                  <span>{t("profile.account_role", "Account Role")}</span>
                 </div>
                 <p className="text-sm font-bold text-slate-900 dark:text-[#F4F4F5]">
-                  {(user as any)?.role || "Farm Manager"}
+                  {(user as any)?.role && (user as any).role !== "Farm Manager"
+                    ? (user as any).role
+                    : t("profile.farm_manager", "Farm Manager")}
                 </p>
               </div>
 
@@ -278,6 +328,18 @@ export function ProfilePage() {
           </form>
         </div>
       </div>
+
+      <EditFarmDialog
+        open={isEditingFarm}
+        farm={activeFarm}
+        onClose={() => {
+          updateFarmMut.reset();
+          setIsEditingFarm(false);
+        }}
+        loading={updateFarmMut.status === "pending"}
+        error={updateFarmMut.error ? ((updateFarmMut.error as any)?.response?.data?.detail || updateFarmMut.error.message) : undefined}
+        onSave={(id, payload) => updateFarmMut.mutate({ id, payload })}
+      />
     </DashboardLayout>
   );
 }

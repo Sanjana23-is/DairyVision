@@ -20,6 +20,7 @@ export type MilkChartPoint = {
 
 // Custom Glassmorphism Hover Tooltip
 function CustomTooltip({ active, payload, label }: any) {
+  const { t } = useLanguage();
   if (!active || !payload || !payload.length) return null;
 
   const actualObj = payload.find((p: any) => p.dataKey === "actual");
@@ -29,26 +30,27 @@ function CustomTooltip({ active, payload, label }: any) {
   const predVal = predObj?.value !== undefined && predObj?.value !== null ? Number(predObj.value) : null;
 
   const diff = actualVal !== null && predVal !== null ? actualVal - predVal : null;
+  const lShort = t("common.l_short", "L");
 
   return (
     <div className="rounded-xl border border-slate-200/90 dark:border-[#27272A] bg-white/95 dark:bg-[#151719]/95 p-3.5 shadow-xl backdrop-blur-md text-xs text-slate-800 dark:text-[#F4F4F5] space-y-2 min-w-[170px] select-none">
       <div className="font-bold text-slate-900 dark:text-[#F4F4F5] border-b border-slate-100 dark:border-[#27272A] pb-1.5 flex items-center justify-between">
         <span>{label}</span>
-        <span className="text-[10px] text-slate-400 dark:text-[#71717A] font-normal">Daily Yield</span>
+        <span className="text-[10px] text-slate-400 dark:text-[#71717A] font-normal">{t("chart.daily_yield", "Daily Yield")}</span>
       </div>
 
       {actualVal !== null ? (
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-slate-600 dark:text-[#A1A1AA] font-medium">
             <span className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-500 inline-block" />
-            Actual Milk:
+            {t("chart.actual_milk", "Actual Milk")}:
           </span>
-          <span className="font-bold text-slate-950 dark:text-[#F4F4F5]">{actualVal.toFixed(1)} L</span>
+          <span className="font-bold text-slate-950 dark:text-[#F4F4F5]">{actualVal.toFixed(1)} {lShort}</span>
         </div>
       ) : (
         <div className="flex items-center justify-between text-slate-400 dark:text-[#71717A]">
-          <span>Actual Milk:</span>
-          <span className="italic">No log</span>
+          <span>{t("chart.actual_milk", "Actual Milk")}:</span>
+          <span className="italic">{t("chart.no_log", "No log")}</span>
         </div>
       )}
 
@@ -56,22 +58,22 @@ function CustomTooltip({ active, payload, label }: any) {
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-slate-600 dark:text-[#A1A1AA] font-medium">
             <span className="h-2 w-2 rounded-full bg-sky-500 inline-block" />
-            Predicted Target:
+            {t("chart.predicted_target", "Predicted Target")}:
           </span>
-          <span className="font-bold text-sky-700 dark:text-sky-400">{predVal.toFixed(1)} L</span>
+          <span className="font-bold text-sky-700 dark:text-sky-400">{predVal.toFixed(1)} {lShort}</span>
         </div>
       ) : (
         <div className="flex items-center justify-between text-slate-400 dark:text-[#71717A]">
-          <span>Predicted Target:</span>
-          <span className="italic">No target</span>
+          <span>{t("chart.predicted_target", "Predicted Target")}:</span>
+          <span className="italic">{t("chart.no_target", "No target")}</span>
         </div>
       )}
 
       {diff !== null && (
         <div className="flex items-center justify-between border-t border-slate-100 dark:border-[#27272A] pt-1.5 text-[11px]">
-          <span className="text-slate-500 dark:text-[#71717A] font-medium">Variance:</span>
+          <span className="text-slate-500 dark:text-[#71717A] font-medium">{t("chart.variance", "Variance:")}</span>
           <span className={`font-bold ${diff >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
-            {diff >= 0 ? `+${diff.toFixed(1)} L` : `${diff.toFixed(1)} L`}
+            {diff >= 0 ? `+${diff.toFixed(1)} ${lShort}` : `${diff.toFixed(1)} ${lShort}`}
           </span>
         </div>
       )}
@@ -86,6 +88,7 @@ export default function MilkProductionChart({
 }) {
   const [range, setRange] = useState<7 | 30>(7);
   const { t } = useLanguage();
+  const lShort = t("common.l_short", "L");
 
   const displayedPoints = points.slice(-range);
 
@@ -112,11 +115,11 @@ export default function MilkProductionChart({
           <div className="flex items-center gap-3 text-xs font-semibold">
             <span className="flex items-center gap-1.5 text-slate-700 dark:text-[#F4F4F5]">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 dark:bg-emerald-500"></span>
-              Actual Milk
+              {t("chart.actual_milk", "Actual Milk")}
             </span>
             <span className="flex items-center gap-1.5 text-slate-700 dark:text-[#F4F4F5]">
               <span className="h-2.5 w-2.5 rounded-full bg-sky-500 border border-sky-600"></span>
-              Predicted Target
+              {t("chart.predicted_target", "Predicted Target")}
             </span>
           </div>
 
@@ -129,7 +132,7 @@ export default function MilkProductionChart({
                 range === 7 ? "bg-white dark:bg-[#151719] text-slate-950 dark:text-[#F4F4F5] shadow-2xs font-bold" : "text-slate-600 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-[#F4F4F5]"
               }`}
             >
-              7 Days
+              {t("common.days_n", "{n} Days", { n: 7 })}
             </button>
             <button
               type="button"
@@ -138,7 +141,7 @@ export default function MilkProductionChart({
                 range === 30 ? "bg-white dark:bg-[#151719] text-slate-950 dark:text-[#F4F4F5] shadow-2xs font-bold" : "text-slate-600 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-[#F4F4F5]"
               }`}
             >
-              30 Days
+              {t("common.days_n", "{n} Days", { n: 30 })}
             </button>
           </div>
         </div>
@@ -148,7 +151,7 @@ export default function MilkProductionChart({
       <div className="h-72 w-full">
         {displayedPoints.length === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-slate-400 dark:text-[#71717A] font-medium">
-            No milk production data available for this timeframe.
+            {t("common.no_milk_data", "No milk production data available for this timeframe.")}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -176,7 +179,7 @@ export default function MilkProductionChart({
                 tickLine={false}
                 axisLine={false}
                 tick={{ fontSize: 11, fill: "#71717a" }}
-                unit="L"
+                unit={lShort}
               />
               <Tooltip content={<CustomTooltip />} />
 
@@ -184,7 +187,7 @@ export default function MilkProductionChart({
               <Area
                 type="monotone"
                 dataKey="predicted"
-                name="Predicted Target"
+                name={t("chart.predicted_target", "Predicted Target")}
                 stroke="#38bdf8"
                 strokeWidth={2}
                 strokeDasharray="4 4"
@@ -196,7 +199,7 @@ export default function MilkProductionChart({
               <Area
                 type="monotone"
                 dataKey="actual"
-                name="Actual Milk"
+                name={t("chart.actual_milk", "Actual Milk")}
                 stroke="#10b981"
                 strokeWidth={2.5}
                 fill="url(#actualGradient)"
@@ -217,9 +220,9 @@ export default function MilkProductionChart({
           {displayedPoints.slice(-4).map((p) => (
             <div key={p.label} className="truncate">
               <span className="font-bold text-slate-800 dark:text-[#F4F4F5]">{p.label}:</span>{" "}
-              <span className="text-emerald-700 dark:text-emerald-400 font-bold">{p.actual !== null ? `${p.actual}L` : "-"}</span>{" "}
+              <span className="text-emerald-700 dark:text-emerald-400 font-bold">{p.actual !== null ? `${p.actual} ${lShort}` : "-"}</span>{" "}
               <span className="text-slate-300 dark:text-[#27272A]">/</span>{" "}
-              <span className="text-sky-700 dark:text-sky-400 font-semibold">{p.predicted !== null ? `${p.predicted}L` : "-"}</span>
+              <span className="text-sky-700 dark:text-sky-400 font-semibold">{p.predicted !== null ? `${p.predicted} ${lShort}` : "-"}</span>
             </div>
           ))}
         </div>

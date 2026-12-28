@@ -8,6 +8,12 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
+from app.core.i18n import (
+    get_user_language,
+    localize_recommendation_dict,
+    translate,
+    translate_cow_name,
+)
 from app.models import Cow, DailyObservation, MilkPrediction, WeatherLog, Farm, HealthAlert, AnomalyRecord, Recommendation, DigitalTwinState
 from app.schemas.digital_twin import (
     CowDigitalTwinResponse,
@@ -27,18 +33,18 @@ class DigitalTwinService:
         self.db = db
         self.health_service = HealthAlertService(db)
 
-    def _format_age(self, birth_date: Optional[date]) -> Optional[str]:
+    def _format_age(self, birth_date: Optional[date], lang: str = "en") -> Optional[str]:
         if not birth_date:
             return None
         today = date.today()
         total_months = (today.year - birth_date.year) * 12 + (today.month - birth_date.month)
         if total_months < 12:
-            return f"{total_months} mos"
+            return translate("dt.age_m", lang, m=total_months)
         years = total_months // 12
         months = total_months % 12
         if months == 0:
-            return f"{years} yrs"
-        return f"{years} yrs {months} mos"
+            return translate("dt.age_y", lang, y=years)
+        return translate("dt.age_ym", lang, y=years, m=months)
 
     def get_cow_digital_twin(self, user_id: str, cow_id: str) -> CowDigitalTwinResponse:
         cow = self.db.get(Cow, cow_id)
@@ -47,7 +53,9 @@ class DigitalTwinService:
         if cow.owner_id != user_id and getattr(cow, "created_by", None) != user_id:
             raise PermissionError("User does not own this cow")
 
-        cow_name = cow.name or cow.tag_id or "Unknown cow"
+        lang = get_user_language(self.db, user_id)
+        raw_cow_name = cow.name or cow.tag_id or "Unknown cow"
+        cow_name = translate_cow_name(raw_cow_name, lang)
 
         # 1. Fetch recent observations (last 7 observations for this cow)
         recent_obs = (
@@ -141,17 +149,19 @@ class DigitalTwinService:
         # Vital Signs Construction
         # -----------------------------------------------------------------
         vital_signs: list[VitalSign] = []
+        unit_kg_day = translate("dt.unit_kg_day", lang)
+        unit_l_day = translate("dt.unit_l_day", lang)
 
         if latest_obs and latest_obs.body_temperature_c is not None:
             temp = float(latest_obs.body_temperature_c)
             status = "critical" if temp > 39.8 else ("warning" if temp > 39.5 else "normal")
             vital_signs.append(
                 VitalSign(
-                    name="Body Temperature",
+                    name=translate("dt.vital_temp_name", lang),
                     value=f"{temp:.1f}",
                     unit="°C",
                     status=status,
-                    description="Elevated temp indicates potential fever or heat stress" if temp > 39.5 else "Normal range (38.0–39.2 °C)",
+                    description=translate("dt.vital_temp_high", lang) if temp > 39.5 else translate("dt.vital_temp_normal", lang),
                 )
             )
 
@@ -159,37 +169,37 @@ class DigitalTwinService:
             feed = float(latest_obs.feed_quantity_kg)
             vital_signs.append(
                 VitalSign(
-                    name="Feed Intake",
+                    name=translate("dt.vital_feed_name", lang),
                     value=f"{feed:.1f}",
-                    unit="kg/day",
+                    unit=unit_kg_day,
                     status="normal" if feed >= 18.0 else "warning",
-                    description="Dry matter feed consumption",
+                    description=translate("dt.vital_feed_desc", lang),
                 )
             )
-
 
         if latest_obs and latest_obs.body_condition_score is not None:
             bcs = float(latest_obs.body_condition_score)
             status = "warning" if (bcs < 2.75 or bcs > 3.75) else "normal"
             vital_signs.append(
                 VitalSign(
-                    name="Body Condition Score",
+                    name=translate("dt.vital_bcs_name", lang),
                     value=f"{bcs:.2f}",
                     unit="/ 5.0",
                     status=status,
-                    description="Ideal lactation BCS is 3.0–3.5",
+                    description=translate("dt.vital_bcs_desc", lang),
                 )
             )
 
         if thi_val is not None:
             status = "critical" if heat_stress_level == "High" else ("warning" if heat_stress_level in ("Moderate", "Mild") else "normal")
+            loc_heat_lvl = translate(f"dt.heat_{heat_stress_level.lower()}", lang)
             vital_signs.append(
                 VitalSign(
-                    name="Heat Stress Index (THI)",
+                    name=translate("dt.vital_thi_name", lang),
                     value=f"{thi_val:.1f}",
                     unit="THI",
                     status=status,
-                    description=f"{heat_stress_level} thermal stress zone",
+                    description=translate("dt.vital_thi_desc", lang, level=loc_heat_lvl),
                 )
             )
 
@@ -256,31 +266,32 @@ class DigitalTwinService:
         top_drivers: list[TopDriver] = []
 
         if heat_stress_level in ("High", "Moderate"):
+            thi_disp = f"{thi_val:.1f}" if thi_val is not None else "high"
             top_drivers.append(
                 TopDriver(
-                    factor="Heat Stress (THI)",
-                    impact="-2.2 L/day",
+                    factor=translate("dt.drv_heat_factor", lang),
+                    impact=f"-2.2 {unit_l_day}",
                     type="negative",
-                    explanation=f"Elevated THI ({thi_val:.1f} if thi_val else 'high') reduces appetite and causes thermal discomfort.",
+                    explanation=translate("dt.drv_heat_exp", lang, thi=thi_disp),
                 )
             )
         elif heat_stress_level == "Comfort":
             top_drivers.append(
                 TopDriver(
-                    factor="Ambient Thermal Comfort",
-                    impact="+1.5 L/day",
+                    factor=translate("dt.drv_comfort_factor", lang),
+                    impact=f"+1.5 {unit_l_day}",
                     type="positive",
-                    explanation="Favorable ambient temperatures support optimal feed intake and rumination.",
+                    explanation=translate("dt.drv_comfort_exp", lang),
                 )
             )
 
         if latest_obs and latest_obs.body_temperature_c and float(latest_obs.body_temperature_c) > 39.5:
             top_drivers.append(
                 TopDriver(
-                    factor="Body Temperature Elevation",
-                    impact="-3.0 L/day",
+                    factor=translate("dt.drv_temp_factor", lang),
+                    impact=f"-3.0 {unit_l_day}",
                     type="negative",
-                    explanation=f"Recorded temperature ({latest_obs.body_temperature_c:.1f} °C) diverts energy to immune response.",
+                    explanation=translate("dt.drv_temp_exp", lang, temp=f"{latest_obs.body_temperature_c:.1f}"),
                 )
             )
 
@@ -288,20 +299,20 @@ class DigitalTwinService:
 
             top_drivers.append(
                 TopDriver(
-                    factor="High Feed Intake",
-                    impact="+1.8 L/day",
+                    factor=translate("dt.drv_feed_factor", lang),
+                    impact=f"+1.8 {unit_l_day}",
                     type="positive",
-                    explanation="Robust dry matter intake directly powers milk synthesis.",
+                    explanation=translate("dt.drv_feed_exp", lang),
                 )
             )
 
         if not top_drivers:
             top_drivers.append(
                 TopDriver(
-                    factor="Balanced Lactation State",
-                    impact="Stable",
+                    factor=translate("dt.drv_balanced_factor", lang),
+                    impact=translate("dt.stable", lang),
                     type="neutral",
-                    explanation=f"{cow_name} is operating in a stable lactation state.",
+                    explanation=translate("dt.drv_balanced_exp", lang, cow=cow_name),
                 )
             )
 
@@ -309,18 +320,26 @@ class DigitalTwinService:
         # Status Summary & Recommendations Text
         # -----------------------------------------------------------------
         summary_parts = []
-        summary_parts.append(f"{cow_name} is currently operating at a Digital Twin Vitality Index of {vitality:.0f}%.")
+        summary_parts.append(translate("dt.sum_main", lang, cow=cow_name, vitality=f"{vitality:.0f}"))
         if worst_alert_level != "Healthy":
-            summary_parts.append(f"Active health status is {worst_alert_level}.")
+            loc_status = translate(f"dt.status_{worst_alert_level.lower()}", lang)
+            summary_parts.append(translate("dt.sum_health", lang, status=loc_status))
         if heat_stress_level != "Comfort":
-            summary_parts.append(f"Environment indicates {heat_stress_level} heat stress.")
+            loc_heat = translate(f"dt.heat_{heat_stress_level.lower()}", lang)
+            summary_parts.append(translate("dt.sum_heat", lang, heat=loc_heat))
         if baseline_status != "On Track" and curr_yield is not None:
-            summary_parts.append(f"Milk yield is currently {baseline_status.lower()}.")
+            bkey = "dt.base_above" if baseline_status == "Above Baseline" else "dt.base_below"
+            summary_parts.append(translate("dt.sum_yield", lang, bstatus=translate(bkey, lang)))
 
         status_summary = " ".join(summary_parts)
 
         anomalies_list = [getattr(a, 'title', None) or f"{a.severity} Anomaly" for a in recent_anomalies_records]
-        recs_list = [getattr(r, 'title', '') for r in active_recs if getattr(r, 'title', None)]
+        recs_list = []
+        for r in active_recs:
+            rt = getattr(r, 'title', None)
+            if rt:
+                loc_r = localize_recommendation_dict({"title": rt, "description": getattr(r, 'description', ''), "why_reason": getattr(r, 'why_reason', '')}, lang)
+                recs_list.append(loc_r["title"])
         if not recs_list and active_alerts:
             enriched_alert = self.health_service.enrich_health_alert_response(active_alerts[0])
             if enriched_alert.recommended_actions:
@@ -330,7 +349,7 @@ class DigitalTwinService:
 
         lact_stage = getattr(cow, "lactation_stage", None)
         if not lact_stage and getattr(cow, "lactation_number", None) is not None:
-            lact_stage = f"Lactation {cow.lactation_number}"
+            lact_stage = translate("dt.lact_num", lang, num=cow.lactation_number)
 
         breed_str = None
         if cow.breed:
@@ -339,9 +358,9 @@ class DigitalTwinService:
         response = CowDigitalTwinResponse(
 
             cow_id=cow.id,
-            cow_name=cow_name,
+            cow_name=raw_cow_name,
             breed=breed_str,
-            age_display=self._format_age(cow.birth_date),
+            age_display=self._format_age(cow.birth_date, lang=lang),
             lactation_stage=lact_stage,
             weight_kg=float(cow.weight_kg) if cow.weight_kg else None,
             vitality_score=vitality,

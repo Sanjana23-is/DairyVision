@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { fetchFarms, Farm } from "@/services/farm";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fetchFarms, updateFarm, Farm, CreateFarmPayload } from "@/services/farm";
 import { fetchCows } from "@/services/cow";
 import { fetchHealthAlerts } from "@/services/healthAlert";
 import { fetchObservations } from "@/services/observation";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import DashboardLayout from "@/layouts/DashboardLayout";
+import EditFarmDialog from "@/components/farms/EditFarmDialog";
 import {
   ArrowLeft,
   MapPin,
@@ -18,13 +20,29 @@ import {
   Gauge,
   Activity,
   Sparkles,
+  Pencil,
 } from "lucide-react";
 
 export default function FarmWorkspacePage() {
   const { farmId } = useParams<{ farmId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { currentFarmId, setCurrentFarm } = useAuth();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"overview" | "cows" | "observations" | "predictions" | "alerts">("overview");
+  const [isEditingFarm, setIsEditingFarm] = useState(false);
+
+  const updateMut = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Partial<CreateFarmPayload> }) =>
+      updateFarm(id, payload),
+    onSuccess: (updatedFarm: Farm) => {
+      queryClient.invalidateQueries({ queryKey: ["farms"] });
+      if (updatedFarm.id === currentFarmId) {
+        setCurrentFarm(updatedFarm.id, updatedFarm.name ?? null);
+      }
+      setIsEditingFarm(false);
+    },
+  });
 
   const { data: farms = [], isLoading: isFarmsLoading } = useQuery({
     queryKey: ["farms"],
@@ -58,7 +76,7 @@ export default function FarmWorkspacePage() {
       <DashboardLayout>
         <div className="mx-auto max-w-7xl">
           <div className="rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-8 text-center text-slate-500 dark:text-[#A1A1AA] shadow-sm">
-            Loading farm workspace...
+            {t("farm.loading_workspace", "Loading farm workspace...")}
           </div>
         </div>
       </DashboardLayout>
@@ -71,10 +89,10 @@ export default function FarmWorkspacePage() {
         <div className="mx-auto max-w-7xl space-y-4">
           <Link to="/farms" className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline">
             <ArrowLeft className="h-4 w-4" />
-            Back to Farms
+            {t("farm.back_to_farms", "Back to Farms")}
           </Link>
           <div className="rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-8 text-center text-slate-700 dark:text-[#F4F4F5] shadow-sm">
-            Farm not found.
+            {t("farm.not_found", "Farm not found.")}
           </div>
         </div>
       </DashboardLayout>
@@ -92,7 +110,7 @@ export default function FarmWorkspacePage() {
       ? `${currentFarm.location_city ?? ""}${
           currentFarm.location_city && currentFarm.location_country ? ", " : ""
         }${currentFarm.location_country ?? ""}`
-      : "Location not specified";
+      : t("farm.location_not_specified", "Location not specified");
 
   return (
     <DashboardLayout>
@@ -101,7 +119,7 @@ export default function FarmWorkspacePage() {
         <div className="space-y-3">
           <Link to="/farms" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-[#A1A1AA] hover:text-slate-800 dark:hover:text-[#F4F4F5] transition">
             <ArrowLeft className="h-4 w-4" />
-            Back to Farms
+            {t("farm.back_to_farms", "Back to Farms")}
           </Link>
 
           <div className="rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-6 shadow-sm flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -113,7 +131,7 @@ export default function FarmWorkspacePage() {
                   {isActive ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/20">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                      ACTIVE FARM
+                      {t("farm.active_badge", "ACTIVE FARM")}
                     </span>
                   ) : (
                     <button
@@ -121,13 +139,21 @@ export default function FarmWorkspacePage() {
                       onClick={handleMakeActive}
                       className="rounded-full bg-slate-100 dark:bg-[#1B1D20] border border-slate-200 dark:border-[#27272A] px-3 py-1 text-xs font-bold text-slate-700 dark:text-[#F4F4F5] hover:bg-sky-50 dark:hover:bg-sky-950/40 hover:text-sky-700 dark:hover:text-sky-300"
                     >
-                      Set as Active Farm
+                      {t("farm.set_active", "Set as Active Farm")}
                     </button>
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-[#A1A1AA] mt-1">
                   <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                   <span>{locationStr}</span>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingFarm(true)}
+                    className="ml-1.5 inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#27272A] bg-slate-50 dark:bg-[#1B1D20] px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-[#F4F4F5] hover:text-emerald-700 dark:hover:text-emerald-400 hover:border-emerald-300 transition"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>{t("farm.edit_short", "Edit")}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -141,35 +167,35 @@ export default function FarmWorkspacePage() {
                   activeTab === "overview" ? "bg-white dark:bg-[#151719] text-slate-950 dark:text-[#F4F4F5] shadow-xs font-bold" : "text-slate-600 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-[#F4F4F5]"
                 }`}
               >
-                Overview
+                {t("farm.tab_overview", "Overview")}
               </button>
               <button
                 type="button"
                 onClick={() => navigate(`/cows?farm_id=${farmId}`)}
                 className="rounded-xl px-3 py-1.5 text-slate-600 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-[#F4F4F5] transition"
               >
-                Cows ({cows.length})
+                {t("farm.tab_cows", "Cows ({count})", { count: cows.length })}
               </button>
               <button
                 type="button"
                 onClick={() => navigate(`/observations?farm_id=${farmId}`)}
                 className="rounded-xl px-3 py-1.5 text-slate-600 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-[#F4F4F5] transition"
               >
-                Observations ({observations.length})
+                {t("farm.tab_observations", "Observations ({count})", { count: observations.length })}
               </button>
               <button
                 type="button"
                 onClick={() => navigate(`/predictions?farm_id=${farmId}`)}
                 className="rounded-xl px-3 py-1.5 text-slate-600 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-[#F4F4F5] transition"
               >
-                Predictions
+                {t("farm.tab_predictions", "Predictions")}
               </button>
               <button
                 type="button"
                 onClick={() => navigate(`/health-alerts?farm_id=${farmId}`)}
                 className="rounded-xl px-3 py-1.5 text-slate-600 dark:text-[#A1A1AA] hover:text-slate-900 dark:hover:text-[#F4F4F5] transition"
               >
-                Alerts ({activeAlerts.length})
+                {t("farm.tab_alerts", "Alerts ({count})", { count: activeAlerts.length })}
               </button>
             </div>
           </div>
@@ -182,27 +208,27 @@ export default function FarmWorkspacePage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="rounded-3xl border border-sky-100 dark:border-[#27272A] bg-sky-50/40 dark:bg-[#151719] p-5 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider">Total Cows</div>
+                  <div className="text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider">{t("farm.total_cows", "Total Cows")}</div>
                   <div className="mt-1 text-3xl font-black text-sky-950 dark:text-[#F4F4F5]">{cows.length}</div>
-                  <p className="mt-1 text-xs text-sky-700 dark:text-sky-400">Registered cattle in herd</p>
+                  <p className="mt-1 text-xs text-sky-700 dark:text-sky-400">{t("farm.total_cows_sub", "Registered cattle in herd")}</p>
                 </div>
                 <Users className="h-8 w-8 text-sky-600/40 dark:text-sky-400/40" />
               </div>
 
               <div className="rounded-3xl border border-amber-100 dark:border-[#27272A] bg-amber-50/40 dark:bg-[#151719] p-5 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider">Active Alerts</div>
+                  <div className="text-xs font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider">{t("farm.active_alerts", "Active Alerts")}</div>
                   <div className="mt-1 text-3xl font-black text-amber-950 dark:text-[#F4F4F5]">{activeAlerts.length}</div>
-                  <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Health issues needing attention</p>
+                  <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t("farm.active_alerts_sub", "Health issues needing attention")}</p>
                 </div>
                 <AlertTriangle className="h-8 w-8 text-amber-600/40 dark:text-amber-400/40" />
               </div>
 
               <div className="rounded-3xl border border-emerald-100 dark:border-[#27272A] bg-emerald-50/40 dark:bg-[#151719] p-5 shadow-xs flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-bold text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">Daily Observations</div>
+                  <div className="text-xs font-bold text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">{t("farm.daily_obs", "Daily Observations")}</div>
                   <div className="mt-1 text-3xl font-black text-emerald-950 dark:text-[#F4F4F5]">{observations.length}</div>
-                  <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">Production records logged</p>
+                  <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">{t("farm.daily_obs_sub", "Production records logged")}</p>
                 </div>
                 <Calendar className="h-8 w-8 text-emerald-600/40 dark:text-emerald-400/40" />
               </div>
@@ -210,7 +236,7 @@ export default function FarmWorkspacePage() {
 
             {/* Quick Actions */}
             <div className="rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-6 shadow-sm space-y-3">
-              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-[#A1A1AA]">Quick Actions</h2>
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-[#A1A1AA]">{t("farm.quick_actions", "Quick Actions")}</h2>
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -218,7 +244,7 @@ export default function FarmWorkspacePage() {
                   className="inline-flex items-center gap-2 rounded-2xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 transition"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>Add Cow</span>
+                  <span>{t("cows.add_cow", "Add Cow")}</span>
                 </button>
 
                 <button
@@ -227,7 +253,7 @@ export default function FarmWorkspacePage() {
                   className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>Record Observation</span>
+                  <span>{t("farm.record_obs", "Record Observation")}</span>
                 </button>
 
                 <button
@@ -236,7 +262,7 @@ export default function FarmWorkspacePage() {
                   className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-[#F4F4F5] hover:bg-slate-50 dark:hover:bg-[#151719] transition shadow-xs"
                 >
                   <Gauge className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                  <span>View Milk Predictions</span>
+                  <span>{t("farm.view_preds", "View Milk Predictions")}</span>
                 </button>
 
                 <button
@@ -245,7 +271,7 @@ export default function FarmWorkspacePage() {
                   className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-[#F4F4F5] hover:bg-slate-50 dark:hover:bg-[#151719] transition shadow-xs"
                 >
                   <Sparkles className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                  <span>AI Decision Intelligence</span>
+                  <span>{t("farm.ai_intel", "AI Decision Intelligence")}</span>
                 </button>
               </div>
             </div>
@@ -255,16 +281,16 @@ export default function FarmWorkspacePage() {
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-[#F4F4F5] flex items-center gap-2">
                   <Activity className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-                  Recent Health Alerts & Operational Risks
+                  {t("farm.recent_alerts", "Recent Health Alerts & Operational Risks")}
                 </h2>
                 <Link to="/health-alerts" className="text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline">
-                  View All Alerts →
+                  {t("farm.view_all_alerts", "View All Alerts →")}
                 </Link>
               </div>
 
               {activeAlerts.length === 0 ? (
                 <div className="rounded-2xl border border-emerald-100 dark:border-emerald-500/20 bg-emerald-50/40 dark:bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                  ✅ No active health alerts or severe risks recorded for this farm.
+                  {t("farm.no_active_alerts", "✅ No active health alerts or severe risks recorded for this farm.")}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -272,7 +298,7 @@ export default function FarmWorkspacePage() {
                     <div key={alert.id} className="flex items-center justify-between rounded-2xl border border-slate-100 dark:border-[#27272A] bg-slate-50/60 dark:bg-[#1B1D20] p-3 text-xs">
                       <div>
                         <div className="font-bold text-slate-900 dark:text-[#F4F4F5]">{alert.description || alert.alert_type}</div>
-                        <div className="text-slate-500 dark:text-[#A1A1AA] mt-0.5">Level: {alert.alert_level}</div>
+                        <div className="text-slate-500 dark:text-[#A1A1AA] mt-0.5">{t("farm.level_label", "Level: {level}", { level: alert.alert_level })}</div>
                       </div>
                       <span className="rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 px-2.5 py-0.5 text-[11px] font-bold text-rose-800 dark:text-rose-300">
                         {alert.alert_level}
@@ -285,6 +311,18 @@ export default function FarmWorkspacePage() {
           </div>
         )}
       </div>
+
+      <EditFarmDialog
+        open={isEditingFarm}
+        farm={currentFarm}
+        onClose={() => {
+          updateMut.reset();
+          setIsEditingFarm(false);
+        }}
+        loading={updateMut.status === "pending"}
+        error={updateMut.error ? ((updateMut.error as any)?.response?.data?.detail || updateMut.error.message) : undefined}
+        onSave={(id, payload) => updateMut.mutate({ id, payload })}
+      />
     </DashboardLayout>
   );
 }

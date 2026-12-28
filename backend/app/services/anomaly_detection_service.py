@@ -10,6 +10,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sklearn.ensemble import IsolationForest
 
+from app.core.i18n import get_user_language, translate_anomaly_tag, translate_cow_name
 from app.models import AnomalyRecord, Cow, DailyObservation, Farm, MilkPrediction, WeatherLog
 
 logger = logging.getLogger(__name__)
@@ -275,6 +276,7 @@ class AnomalyDetectionService:
             reverse=True,
         )
 
+        lang = get_user_language(self.db, user_id)
         for rec in sorted_records[:10]:
             cow = cow_dict.get(rec.cow_id) or self.db.get(Cow, rec.cow_id)
             latest_obs = (
@@ -290,13 +292,15 @@ class AnomalyDetectionService:
             )
 
             tags = rec.issue_tags if isinstance(rec.issue_tags, list) else ["Anomaly Detected"]
+            loc_tags = [translate_anomaly_tag(str(tg), lang) for tg in tags]
+            raw_cname = (cow.name or cow.tag_id) if cow else rec.cow_id
             top_cows.append(
                 {
                     "cow_id": rec.cow_id,
-                    "cow_name": (cow.name or cow.tag_id) if cow else rec.cow_id,
+                    "cow_name": translate_cow_name(raw_cname, lang) if cow else rec.cow_id,
                     "anomaly_score": rec.anomaly_score,
                     "severity": rec.severity,
-                    "issue_tags": tags,
+                    "issue_tags": loc_tags,
                     "last_observed_date": last_date_str,
                 }
             )
@@ -340,4 +344,18 @@ class AnomalyDetectionService:
                     AnomalyRecord.anomaly_type.ilike(term),
                 )
             )
-        return query.order_by(AnomalyRecord.detected_at.desc()).all()
+        records = query.order_by(AnomalyRecord.detected_at.desc()).all()
+        lang = get_user_language(self.db, user_id)
+        if lang == "en":
+            return records
+
+        from app.schemas.anomaly import AnomalyRecordResponse
+
+        localized = []
+        for rec in records:
+            d = AnomalyRecordResponse.model_validate(rec).model_dump()
+            if isinstance(d.get("issue_tags"), list):
+                d["issue_tags"] = [translate_anomaly_tag(str(tg), lang) for tg in d["issue_tags"]]
+                d["description"] = ", ".join(d["issue_tags"])
+            localized.append(d)
+        return localized

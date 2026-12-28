@@ -1,30 +1,20 @@
 import { DairyVideoBackground } from "@/components/auth/DairyVideoBackground";
 import { RegisterForm } from "@/components/register-form";
 import { Activity, BarChart3, Calendar } from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
 
 export function RegisterPage() {
+  const { t } = useLanguage();
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-slate-950 font-sans text-slate-100 flex items-center justify-center">
-      {/* 1. CINEMATIC FULL-VIEWPORT BACKGROUND VIDEO */}
       <DairyVideoBackground />
 
-      {/* 2. MAIN TWO-COLUMN CONTAINER (MAX-WIDTH 1440PX) */}
       <div className="relative z-10 w-full max-w-[1440px] mx-auto px-8 sm:px-12 lg:px-16 min-h-screen py-8 lg:py-12 flex flex-col justify-between">
-        
-        {/* TOP BRAND HEADER */}
         <div className="w-full flex items-center justify-between pt-2">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
-                <svg
-                  className="h-5 w-5 text-emerald-400"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
+                <svg className="h-5 w-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 6c0 0 2-2 5-2s5 2 5 2" />
                   <path d="M20 6c0 0-2-2-5-2s-5 2-5 2" />
                   <path d="M7 10h10" />
@@ -38,85 +28,72 @@ export function RegisterPage() {
               </span>
             </div>
             <p className="text-xs text-slate-300/80 pl-10 font-normal">
-              Smarter decisions. Healthier herds. Better farms.
+              {t("auth.tagline", "Smarter decisions. Healthier herds. Better farms.")}
             </p>
           </div>
         </div>
 
-        {/* MIDDLE TWO-COLUMN CONTENT */}
         <div className="w-full my-auto py-8 grid lg:grid-cols-[1fr_440px] items-center justify-between gap-16 lg:gap-24">
-          
-          {/* LEFT LARGE HERO PANEL (MAX-WIDTH 660PX) */}
           <div className="w-full max-w-[660px] flex flex-col items-start text-left">
-            {/* Main Headline */}
             <h1 className="text-4xl sm:text-[52px] lg:text-[58px] xl:text-[62px] font-bold tracking-tight text-white leading-[1.1] mb-5">
-              Start your smart dairy journey<br />
-              with <span className="text-emerald-400">predictive AI.</span>
+              {t("auth.reg_h1_a", "Start your smart dairy journey")}
+              <br />
+              {t("auth.reg_h1_b", "with")} <span className="text-emerald-400">{t("auth.reg_h1_c", "predictive AI.")}</span>
             </h1>
-            
-            {/* Supporting Description */}
+
             <p className="text-lg lg:text-[20px] font-normal text-slate-100/95 leading-relaxed max-w-[560px] mb-10">
-              Create your workspace in seconds to unlock real-time cow health monitoring, milk production forecasts, and smart recommendations.
+              {t("auth.reg_desc", "Create your workspace in seconds to unlock real-time cow health monitoring, milk production forecasts, and smart recommendations.")}
             </p>
 
-            {/* 3 Larger Feature Rows with High-Impact Typography & Contrast */}
             <div className="space-y-6 w-full">
-              {/* Row 1 */}
               <div className="flex items-center gap-4.5">
                 <div className="flex h-11 w-11 lg:h-12 lg:w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-950/75 border border-emerald-500/40 text-emerald-400 backdrop-blur-md">
                   <Activity className="h-5.5 w-5.5 lg:h-6 lg:w-6 text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-[17px] lg:text-[19px] font-bold text-white leading-snug">Herd Health Monitoring</h3>
-                  <p className="text-sm lg:text-[15px] font-medium text-slate-200/95 mt-1">Real-time alerts for early disease prevention</p>
+                  <h3 className="text-[17px] lg:text-[19px] font-bold text-white leading-snug">{t("auth.feat_health", "Herd Health Monitoring")}</h3>
+                  <p className="text-sm lg:text-[15px] font-medium text-slate-200/95 mt-1">{t("auth.feat_health_sub", "Real-time alerts for early disease prevention")}</p>
                 </div>
               </div>
 
-              {/* Row 2 */}
               <div className="flex items-center gap-4.5">
                 <div className="flex h-11 w-11 lg:h-12 lg:w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-950/75 border border-emerald-500/40 text-emerald-400 backdrop-blur-md">
                   <BarChart3 className="h-5.5 w-5.5 lg:h-6 lg:w-6 text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-[17px] lg:text-[19px] font-bold text-white leading-snug">AI Milk Yield Predictions</h3>
-                  <p className="text-sm lg:text-[15px] font-medium text-slate-200/95 mt-1">Accurate 7-day milk production forecasting</p>
+                  <h3 className="text-[17px] lg:text-[19px] font-bold text-white leading-snug">{t("auth.feat_yield", "AI Milk Yield Predictions")}</h3>
+                  <p className="text-sm lg:text-[15px] font-medium text-slate-200/95 mt-1">{t("auth.feat_yield_sub", "Accurate 7-day milk production forecasting")}</p>
                 </div>
               </div>
 
-              {/* Row 3 */}
               <div className="flex items-center gap-4.5">
                 <div className="flex h-11 w-11 lg:h-12 lg:w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-950/75 border border-emerald-500/40 text-emerald-400 backdrop-blur-md">
                   <Calendar className="h-5.5 w-5.5 lg:h-6 lg:w-6 text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-[17px] lg:text-[19px] font-bold text-white leading-snug">Multi-Farm Management</h3>
-                  <p className="text-sm lg:text-[15px] font-medium text-slate-200/95 mt-1">Manage multiple herds and pastures effortlessly</p>
+                  <h3 className="text-[17px] lg:text-[19px] font-bold text-white leading-snug">{t("auth.feat_multi", "Multi-Farm Management")}</h3>
+                  <p className="text-sm lg:text-[15px] font-medium text-slate-200/95 mt-1">{t("auth.feat_multi_sub", "Manage multiple herds and pastures effortlessly")}</p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* RIGHT COLUMN — LARGE CLEAN WHITE CARD */}
           <div className="w-full max-w-[440px] flex flex-col items-center justify-center mx-auto">
             <div className="w-full rounded-[20px] bg-white p-7 sm:p-8 shadow-2xl ring-1 ring-slate-900/5">
               <RegisterForm />
             </div>
           </div>
-
         </div>
 
-        {/* BOTTOM FOOTER / STATUS BAR */}
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 pb-2 text-xs font-normal text-slate-300/80">
           <div className="flex items-center gap-2 text-emerald-400 font-medium">
             <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Live farm intelligence</span>
+            <span>{t("auth.live_badge", "Live farm intelligence")}</span>
           </div>
-
           <p className="text-slate-300/70 font-normal">
-            &copy; {new Date().getFullYear()} DairyVision AI. All rights reserved.
+            &copy; {new Date().getFullYear()} DairyVision AI. {t("auth.rights", "All rights reserved.")}
           </p>
         </div>
-
       </div>
     </div>
   );

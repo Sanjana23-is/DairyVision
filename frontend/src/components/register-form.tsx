@@ -2,13 +2,10 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { Eye, EyeOff, User, Mail, Lock } from "lucide-react";
 
 interface RegisterFormProps extends React.ComponentProps<"form"> {
@@ -16,6 +13,7 @@ interface RegisterFormProps extends React.ComponentProps<"form"> {
 }
 
 export function RegisterForm({ className, onSuccess, ...props }: RegisterFormProps) {
+  const { t } = useLanguage();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,17 +30,17 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
     setError("");
 
     if (!fullName.trim() || !email.trim() || !password.trim() || !confirmPassword.trim()) {
-      setError("Please fill in all fields.");
+      setError(t("reg.err_fill_all", "Please fill in all fields."));
       return;
     }
 
     if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      setError(t("reg.err_pw_len", "Password must be at least 8 characters long."));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match. Please verify your password.");
+      setError(t("reg.err_pw_match", "Passwords do not match. Please verify your password."));
       return;
     }
 
@@ -63,7 +61,7 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
       if (typeof detail === "string" && detail.trim()) {
         setError(detail);
       } else {
-        setError("We could not create your account right now. Please try again.");
+        setError(t("reg.err_generic", "We could not create your account right now. Please try again."));
       }
     } finally {
       setIsSubmitting(false);
@@ -75,13 +73,13 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
       <FieldGroup>
         <div className="flex flex-col text-left mb-1">
           <span className="text-[11.5px] font-semibold uppercase tracking-wider text-emerald-600">
-            START FREE
+            {t("reg.badge", "START FREE")}
           </span>
           <h2 className="text-[26px] lg:text-[29px] font-bold tracking-tight text-slate-900 mt-1 leading-snug">
-            Create your account
+            {t("reg.title", "Create your account")}
           </h2>
           <p className="text-[14px] font-normal text-slate-500 mt-0.5">
-            Join modern dairy operations scaling with AI.
+            {t("reg.subtitle", "Join modern dairy operations scaling with AI.")}
           </p>
         </div>
 
@@ -93,14 +91,14 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
 
         <Field>
           <FieldLabel htmlFor="fullName" className="text-[13px] font-medium text-slate-700 mb-1 block">
-            Full name
+            {t("reg.full_name", "Full name")}
           </FieldLabel>
           <div className="relative">
             <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
             <Input
               id="fullName"
               type="text"
-              placeholder="e.g. Ava Johnson"
+              placeholder={t("reg.name_placeholder", "e.g. Sanjana")}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               required
@@ -112,7 +110,7 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
 
         <Field>
           <FieldLabel htmlFor="email" className="text-[13px] font-medium text-slate-700 mb-1 block">
-            Email address
+            {t("auth.email_label", "Email address")}
           </FieldLabel>
           <div className="relative">
             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
@@ -131,14 +129,14 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
 
         <Field>
           <FieldLabel htmlFor="password" className="text-[13px] font-medium text-slate-700 mb-1 block">
-            Password
+            {t("reg.password", "Password")}
           </FieldLabel>
           <div className="relative">
             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
             <Input
               id="password"
               type={showPassword ? "text" : "password"}
-              placeholder="At least 8 characters"
+              placeholder={t("reg.pw_placeholder", "At least 8 characters")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -149,27 +147,23 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? t("reg.hide_pw", "Hide password") : t("reg.show_pw", "Show password")}
             >
-              {showPassword ? (
-                <EyeOff className="h-4 w-4" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
         </Field>
 
         <Field>
           <FieldLabel htmlFor="confirmPassword" className="text-[13px] font-medium text-slate-700 mb-1 block">
-            Confirm password
+            {t("reg.confirm_pw", "Confirm password")}
           </FieldLabel>
           <div className="relative">
             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
             <Input
               id="confirmPassword"
               type={showConfirmPassword ? "text" : "password"}
-              placeholder="Re-enter your password"
+              placeholder={t("reg.confirm_placeholder", "Re-enter your password")}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
@@ -180,13 +174,9 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
-              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+              aria-label={showConfirmPassword ? t("reg.hide_pw", "Hide password") : t("reg.show_pw", "Show password")}
             >
-              {showConfirmPassword ? (
-                <EyeOff className="h-4 w-4" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
+              {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
         </Field>
@@ -197,14 +187,14 @@ export function RegisterForm({ className, onSuccess, ...props }: RegisterFormPro
             disabled={isSubmitting}
             className="h-12 w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium text-[15px] rounded-xl shadow-sm transition-all duration-150 border-0"
           >
-            {isSubmitting ? "Creating workspace..." : "Create account"}
+            {isSubmitting ? t("reg.submitting", "Creating workspace...") : t("reg.submit", "Create account")}
           </Button>
         </Field>
 
         <p className="text-center text-xs font-normal text-slate-500 pt-2">
-          Already have an account?{" "}
+          {t("reg.have_account", "Already have an account?")}{" "}
           <Link to="/login" className="font-medium text-emerald-600 hover:text-emerald-700 transition-colors">
-            Sign in
+            {t("reg.sign_in", "Sign in")}
           </Link>
         </p>
       </FieldGroup>

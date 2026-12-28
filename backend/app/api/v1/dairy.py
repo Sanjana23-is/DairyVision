@@ -8,6 +8,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.i18n import get_user_language, localize_recommendation_dict
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user_id
 from app.models import (
@@ -86,10 +87,42 @@ def update_farm(
     payload: FarmUpdate,
     user_id: str = Depends(get_current_user_id),
     service: CRUDService = Depends(get_crud_service),
+    db: Session = Depends(get_db),
 ) -> FarmResponse:
-    farm = service.update_owned(Farm, user_id, farm_id, **payload.model_dump(exclude_unset=True))
+    update_data = payload.model_dump(exclude_unset=True)
+    farm = service.get_owned(Farm, user_id, farm_id)
     if farm is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm not found")
+
+    location_changed = (
+        ("location_city" in update_data and update_data["location_city"] != farm.location_city)
+        or ("location_country" in update_data and update_data["location_country"] != farm.location_country)
+    )
+    coords_explicitly_given = (
+        "latitude" in update_data and update_data["latitude"] is not None
+        and "longitude" in update_data and update_data["longitude"] is not None
+    )
+
+    farm = service.update_owned(Farm, user_id, farm_id, **update_data)
+    if farm is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Farm not found")
+
+    if (
+        not coords_explicitly_given
+        and farm.location_city
+        and (farm.latitude is None or farm.longitude is None or location_changed)
+    ):
+        try:
+            from app.services.weather_provider import OpenMeteoWeatherProvider
+
+            coords = OpenMeteoWeatherProvider().geocode_location(farm.location_city, farm.location_country)
+            if coords:
+                farm.latitude, farm.longitude = coords
+                db.commit()
+                db.refresh(farm)
+        except Exception:
+            pass
+
     return farm
 
 
@@ -404,7 +437,15 @@ def list_recommendations(
             seen_keys.add(key)
             deduped_results.append(rec)
 
-    return deduped_results
+    lang = get_user_language(db, user_id)
+    if lang == "en":
+        return deduped_results
+
+    localized: list[Any] = []
+    for rec in deduped_results:
+        item = RecommendationResponse.model_validate(rec).model_dump()
+        localized.append(localize_recommendation_dict(item, lang))
+    return localized
 
 
 
@@ -417,7 +458,9 @@ def get_recommendation(
     recommendation = service.get_owned(Recommendation, user_id, recommendation_id)
     if recommendation is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation not found")
-    return recommendation
+    lang = get_user_language(getattr(service, "db", None), user_id)
+    item = RecommendationResponse.model_validate(recommendation).model_dump()
+    return RecommendationResponse.model_validate(localize_recommendation_dict(item, lang))
 
 
 @router.patch("/recommendations/{recommendation_id}", response_model=RecommendationResponse)
@@ -430,7 +473,9 @@ def update_recommendation(
     recommendation = service.update_owned(Recommendation, user_id, recommendation_id, **payload.model_dump(exclude_unset=True))
     if recommendation is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation not found")
-    return recommendation
+    lang = get_user_language(getattr(service, "db", None), user_id)
+    item = RecommendationResponse.model_validate(recommendation).model_dump()
+    return RecommendationResponse.model_validate(localize_recommendation_dict(item, lang))
 
 
 @router.delete("/recommendations/{recommendation_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)

@@ -15,6 +15,7 @@ import RecommendationDetailsModal from "@/components/recommendations/Recommendat
 import DeleteRecommendationDialog from "@/components/recommendations/DeleteRecommendationDialog";
 import api from "@/services/api";
 import { useLanguage } from "@/context/LanguageContext";
+import { translateCategory, translatePriority } from "@/utils/localize";
 
 const categories = [
   "All",
@@ -31,7 +32,7 @@ const completionStates = ["all", "pending", "completed"] as const;
 export default function RecommendationsPage() {
   const { currentFarmId } = useAuth();
   const qc = useQueryClient();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [category, setCategory] = useState("All");
   const [priority, setPriority] = useState("All");
   const [completion, setCompletion] = useState("pending");
@@ -197,7 +198,7 @@ export default function RecommendationsPage() {
               onClick={() => setToast(null)}
               className="text-xs text-slate-500 dark:text-[#A1A1AA] underline"
             >
-              Dismiss
+              {t("common.dismiss", "Dismiss")}
             </button>
           </div>
         ) : null}
@@ -246,7 +247,7 @@ export default function RecommendationsPage() {
           >
             {categories.map((option) => (
               <option key={option} value={option}>
-                Category: {option}
+                {t("rec.category", "Category")}: {translateCategory(option, language)}
               </option>
             ))}
           </select>
@@ -257,7 +258,7 @@ export default function RecommendationsPage() {
           >
             {priorities.map((option) => (
               <option key={option} value={option}>
-                Priority: {option}
+                {t("rec.col_priority", "Priority")}: {translatePriority(option, language)}
               </option>
             ))}
           </select>
@@ -269,17 +270,17 @@ export default function RecommendationsPage() {
             {completionStates.map((option) => (
               <option key={option} value={option}>
                 {option === "all"
-                  ? "All Statuses"
+                  ? t("anomaly.filter_all", "All Statuses")
                   : option === "pending"
-                    ? "Pending Only"
-                    : "Completed Only"}
+                    ? t("rec.pending", "Pending Actions")
+                    : t("rec.completed", "Completed Actions")}
               </option>
             ))}
           </select>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search action title or category..."
+            placeholder={t("rec.search_placeholder", "Search action title or category...")}
             className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3 py-2 text-xs text-slate-700 dark:text-[#F4F4F5] placeholder-slate-400 dark:placeholder-slate-500 shadow-sm"
           />
         </div>
@@ -288,11 +289,11 @@ export default function RecommendationsPage() {
         <div>
           {isLoading ? (
             <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-8 text-center text-slate-500 dark:text-[#A1A1AA]">
-              Loading recommendations...
+              {t("rec.loading", "Loading recommendations...")}
             </div>
           ) : isError ? (
             <div className="rounded-2xl border border-rose-200 dark:border-rose-900/40 bg-rose-50 dark:bg-rose-950/30 p-6 text-rose-700 dark:text-rose-300">
-              Error loading recommendations: {(error as any)?.message}
+              {t("rec.load_error", "Error loading recommendations:")} {(error as any)?.message}
             </div>
           ) : (
             <RecommendationsTable

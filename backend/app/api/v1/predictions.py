@@ -10,13 +10,14 @@ from app.dependencies.auth import get_current_user_id
 from app.exceptions import PredictionNotFound, PredictionValidationError
 from app.schemas.crud import MilkPredictionCreate, MilkPredictionResponse
 from app.services.prediction_service import PredictionService
+from app.services.weather_service import WeatherService
 from app.schemas.feature import FeatureVector
 
 router = APIRouter()
 
 
 def get_prediction_service(db: Session = Depends(get_db)) -> PredictionService:
-    return PredictionService(db)
+    return PredictionService(db, weather_service=WeatherService(db))
 
 
 @router.post("/predictions/milk-yield", response_model=MilkPredictionResponse, status_code=status.HTTP_201_CREATED)

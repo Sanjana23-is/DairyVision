@@ -1,4 +1,7 @@
+import { createPortal } from "react-dom";
 import { Recommendation } from "@/services/recommendation";
+import { useLanguage } from "@/context/LanguageContext";
+import { formatLocalizedDate, translateCategory, translateCowName } from "@/utils/localize";
 
 export default function RecommendationDetailsModal({
   recommendation,
@@ -11,13 +14,14 @@ export default function RecommendationDetailsModal({
   open?: boolean;
   onClose: () => void;
 }) {
-  if (!open || !recommendation) return null;
+  const { t, language } = useLanguage();
+  if (!open || !recommendation || typeof document === "undefined") return null;
 
   function getCowDisplayName(rec: Recommendation): string {
-    if (rec.cow?.name) return rec.cow.name;
-    if (rec.cow_id && cowNameById[rec.cow_id]) return cowNameById[rec.cow_id];
-    if (rec.cow_id) return `Cow ${rec.cow_id.slice(0, 8)}`;
-    return "Herd / General";
+    if (rec.cow?.name) return translateCowName(rec.cow.name, language);
+    if (rec.cow_id && cowNameById[rec.cow_id]) return translateCowName(cowNameById[rec.cow_id], language);
+    if (rec.cow_id) return `${translateCowName("Cow", language)} ${rec.cow_id.slice(0, 8)}`;
+    return t("rec.herd_general", "Herd / General");
   }
 
   function getCategoryIcon(cat?: string | null): string {
@@ -55,29 +59,34 @@ export default function RecommendationDetailsModal({
     const cowName = getCowDisplayName(rec);
 
     if (cat.includes("veterinary") || title.includes("veterinary")) {
-      return `The cow (${cowName}) was recorded with an abnormal health condition or temperature elevation during recent monitoring. This may indicate an illness that should be diagnosed promptly.`;
+      return t("rec.why_vet", "", { cow: cowName });
     }
     if (cat.includes("heat")) {
-      return `Recent weather & temperature monitoring indicates elevated heat stress risk. Heat stress can lower feed intake, reduce milk yield, and impact herd health.`;
+      return t("rec.why_heat", "");
     }
     if (cat.includes("feed") || cat.includes("nutrition")) {
-      return `Milk production or feed intake measurements for ${cowName} deviated from expected baselines. Adjusting diet composition helps support yield recovery.`;
+      return t("rec.why_feed", "", { cow: cowName });
     }
-    return `Automated farm monitoring identified operational or environmental metrics requiring advisory attention for ${cowName}.`;
+    return t("rec.why_default", "", { cow: cowName });
   }
 
   const priorityVal = recommendation.priority || "Medium";
-  const categoryText = recommendation.category || "General Farm Management";
-  const titleText = recommendation.title || "Advisory Action";
+  const priorityLabel =
+    priorityVal === "High" || priorityVal === "Critical"
+      ? t("rec.priority_high", "High")
+      : priorityVal === "Low"
+      ? t("rec.priority_low", "Low")
+      : t("rec.priority_medium", "Medium");
+  const categoryText = recommendation.category || t("rec.general_mgmt", "General Farm Management");
+  const titleText = recommendation.title || t("rec.advisory_action", "Advisory Action");
   const isHigh = priorityVal === "High" || priorityVal === "Critical";
   const isMed = priorityVal === "Medium";
   const cowDisplayName = getCowDisplayName(recommendation);
   const whyText = getWhyExplanation(recommendation);
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-black/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-2xl overflow-hidden rounded-3xl bg-white dark:bg-[#151719] border border-slate-200 dark:border-[#27272A] shadow-2xl transition-all">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27272A] px-6 py-5 bg-slate-50/50 dark:bg-[#1B1D20]/60">
           <div>
             <div className="flex items-center gap-2">
@@ -87,47 +96,44 @@ export default function RecommendationDetailsModal({
               </h3>
             </div>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-[#A1A1AA]">
-              Advisory Details & Contextual Signal Breakdown
+              {t("rec.advisory_subtitle", "Advisory Details & Contextual Signal Breakdown")}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("action.close", "Close")}
             className="rounded-full p-2 text-slate-400 dark:text-[#A1A1AA] hover:bg-slate-100 dark:hover:bg-[#1B1D20] hover:text-slate-700 dark:hover:text-[#F4F4F5]"
           >
             ✕
           </button>
         </div>
 
-        {/* Content Body */}
-        <div className="space-y-5 p-6">
-          {/* SECTION 1: Why this recommendation? */}
+        <div className="space-y-5 p-6 max-h-[80vh] overflow-y-auto">
           <div className="rounded-2xl border border-sky-100 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/30 p-5 shadow-sm">
             <div className="flex items-center gap-2 text-sm font-bold text-sky-900 dark:text-sky-300">
               <span>💡</span>
-              <span>Why this recommendation?</span>
+              <span>{t("rec.why_rec", "Why this recommendation?")}</span>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-sky-950 dark:text-sky-200 font-medium">
               {whyText}
             </p>
           </div>
 
-          {/* SECTION 2: Recommended Action */}
           <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-slate-50/60 dark:bg-[#1B1D20]/50 p-5">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-[#F4F4F5]">
               <span>📋</span>
-              <span>Recommended Action</span>
+              <span>{t("rec.recommended_action", "Recommended Action")}</span>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-[#A1A1AA] whitespace-pre-wrap font-medium">
-              {recommendation.description || "No specific action text provided."}
+              {recommendation.description || t("rec.no_action_text", "No specific action text provided.")}
             </p>
           </div>
 
-          {/* SECTION 3: Context Metrics Grid */}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] p-4 shadow-sm">
               <div className="text-xs font-semibold text-slate-400 dark:text-[#A1A1AA] uppercase tracking-wider">
-                Subject Cow
+                {t("alert.subject_cow", "Subject Cow")}
               </div>
               <div className="mt-1.5 text-sm font-semibold text-slate-900 dark:text-[#F4F4F5] flex items-center gap-1.5">
                 <span>🐄</span>
@@ -137,17 +143,17 @@ export default function RecommendationDetailsModal({
 
             <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] p-4 shadow-sm">
               <div className="text-xs font-semibold text-slate-400 dark:text-[#A1A1AA] uppercase tracking-wider">
-                Category
+                {t("rec.category", "Category")}
               </div>
               <div className="mt-1.5 text-sm font-semibold text-slate-800 dark:text-[#F4F4F5] flex items-center gap-1.5">
                 <span>{getCategoryIcon(categoryText)}</span>
-                <span>{categoryText}</span>
+                <span>{translateCategory(categoryText, language)}</span>
               </div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] p-4 shadow-sm">
               <div className="text-xs font-semibold text-slate-400 dark:text-[#A1A1AA] uppercase tracking-wider">
-                Priority Level
+                {t("rec.priority_level", "Priority Level")}
               </div>
               <div className="mt-1.5">
                 <span
@@ -159,14 +165,14 @@ export default function RecommendationDetailsModal({
                       : "bg-slate-100 dark:bg-[#151719] text-slate-700 dark:text-[#A1A1AA]"
                   }`}
                 >
-                  {priorityVal} Priority
+                  {t("rec.priority_badge", "{level} Priority", { level: priorityLabel })}
                 </span>
               </div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] p-4 shadow-sm">
               <div className="text-xs font-semibold text-slate-400 dark:text-[#A1A1AA] uppercase tracking-wider">
-                Status
+                {t("cow_dialog.status", "Status")}
               </div>
               <div className="mt-1.5">
                 <span
@@ -176,25 +182,31 @@ export default function RecommendationDetailsModal({
                       : "bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300"
                   }`}
                 >
-                  {recommendation.completed ? "Completed" : "Action Required"}
+                  {recommendation.completed
+                    ? t("rec.completed", "Completed")
+                    : t("rec.action_required", "Action Required")}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Footer Date */}
           <div className="flex items-center justify-between border-t border-slate-100 dark:border-[#27272A] pt-4 text-xs text-slate-400 dark:text-[#A1A1AA]">
-            <span>Evaluated & Generated: {formatDate(recommendation.created_at)}</span>
+            <span>
+              {t("rec.evaluated_at", "Evaluated & Generated: {date}", {
+                date: formatLocalizedDate(recommendation.created_at, language, true),
+              })}
+            </span>
             <button
               type="button"
               onClick={onClose}
               className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-[#F4F4F5] hover:bg-slate-50 dark:hover:bg-[#151719]"
             >
-              Close
+              {t("action.close", "Close")}
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

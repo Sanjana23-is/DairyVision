@@ -138,13 +138,20 @@ class FeatureEngineeringService:
         bcs_cat = self.defaults.get("bcs_category")
         health_status = 0
         try:
-            condition = None
+            healthy_labels = {"healthy", "normal"}
+            obs_condition = getattr(obs, "health_condition", None)
+            if isinstance(obs_condition, str) and obs_condition.strip():
+                if obs_condition.strip().lower() not in healthy_labels:
+                    health_status = 1
+
             symp = getattr(obs, "symptoms", None)
             if isinstance(symp, dict):
-                condition = symp.get("condition")
-            if condition is not None and str(condition).lower() != "healthy":
-                health_status = 1
-            if getattr(cow, "status", "active") != "active":
+                symp_condition = symp.get("condition")
+                if isinstance(symp_condition, str) and symp_condition.strip():
+                    if symp_condition.strip().lower() not in healthy_labels:
+                        health_status = 1
+
+            if (getattr(cow, "status", None) or "active").strip().lower() != "active":
                 health_status = 1
         except Exception:
             health_status = 0

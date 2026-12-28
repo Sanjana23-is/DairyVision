@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   SupportedLanguage,
   translations,
@@ -9,7 +10,11 @@ import { useAuth } from "@/context/AuthContext";
 interface LanguageContextValue {
   language: SupportedLanguage;
   setLanguage: (lang: SupportedLanguage) => void;
-  t: (key: string, fallback?: string) => string;
+  t: (
+    key: string,
+    fallback?: string,
+    params?: Record<string, string | number>,
+  ) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue | undefined>(
@@ -18,6 +23,7 @@ const LanguageContext = createContext<LanguageContextValue | undefined>(
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
   const [language, setLanguageState] = useState<SupportedLanguage>(() => {
     const saved = localStorage.getItem("dairyvision_lang") as SupportedLanguage;
     if (saved && translations[saved]) return saved;
@@ -26,8 +32,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const setLanguage = (newLang: SupportedLanguage) => {
     if (!translations[newLang]) return;
-    setLanguageState(newLang);
     localStorage.setItem("dairyvision_lang", newLang);
+    setLanguageState(newLang);
+    // Refetch all backend-driven queries so narratives, alerts, twins, and sims immediately switch language
+    queryClient.invalidateQueries();
 
     // Sync with backend UserPreference if authenticated
     if (isAuthenticated) {
@@ -44,9 +52,19 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const t = (key: string, fallback?: string): string => {
+  const t = (
+    key: string,
+    fallback?: string,
+    params?: Record<string, string | number>,
+  ): string => {
     const langDict = translations[language] || translations["en"];
-    return langDict[key] || translations["en"][key] || fallback || key;
+    let text = langDict[key] || translations["en"][key] || fallback || key;
+    if (params) {
+      for (const [paramKey, paramValue] of Object.entries(params)) {
+        text = text.replace(new RegExp(`\\{${paramKey}\\}`, "g"), String(paramValue));
+      }
+    }
+    return text;
   };
 
   return (

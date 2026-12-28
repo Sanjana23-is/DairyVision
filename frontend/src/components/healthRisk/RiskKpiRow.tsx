@@ -1,6 +1,7 @@
 import React from "react";
 import { ShieldCheck, Eye, AlertTriangle, CalendarDays, Check } from "lucide-react";
 import { HerdRiskKPIs, SummaryFilterType } from "@/services/riskCorrelation";
+import { useLanguage } from "@/context/LanguageContext";
 
 interface RiskKpiRowProps {
   kpis: HerdRiskKPIs;
@@ -15,9 +16,10 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
   onSelectFilter,
   isLoading,
 }) => {
+  const { t } = useLanguage();
+
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {/* 1. HEALTHY HERD */}
       <div
         onClick={() => onSelectFilter("healthy")}
         className={`relative flex flex-col justify-between rounded-2xl p-5 transition-all duration-200 cursor-pointer select-none shadow-xs ${
@@ -29,7 +31,7 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
         <div>
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-              Healthy Herd
+              {t("risk.kpi_healthy", "Healthy Herd")}
             </span>
             <div className="flex items-center gap-1.5">
               {activeFilter === "healthy" ? (
@@ -47,16 +49,15 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
               {isLoading ? "…" : kpis.healthy}
             </span>
             <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              {kpis.healthy === 1 ? "cow" : "cows"} stable
+              {t("risk.kpi_healthy_sub", "{count} cows stable", { count: kpis.healthy })}
             </span>
           </div>
         </div>
         <p className="mt-2 text-xs font-medium text-emerald-800/80 dark:text-emerald-400/70">
-          Click to view all {kpis.healthy} healthy cows
+          {t("risk.kpi_healthy_hint", "Click to view all {count} healthy cows", { count: kpis.healthy })}
         </p>
       </div>
 
-      {/* 2. MONITOR */}
       <div
         onClick={() => onSelectFilter("monitor")}
         className={`relative flex flex-col justify-between rounded-2xl p-5 transition-all duration-200 cursor-pointer select-none shadow-xs ${
@@ -68,7 +69,7 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
         <div>
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-              Monitor
+              {t("risk.kpi_monitor", "Monitor")}
             </span>
             <div className="flex items-center gap-1.5">
               {activeFilter === "monitor" ? (
@@ -86,16 +87,15 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
               {isLoading ? "…" : kpis.monitor}
             </span>
             <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-              {kpis.monitor === 1 ? "cow" : "cows"} under review
+              {t("risk.kpi_monitor_sub", "{count} cows under review", { count: kpis.monitor })}
             </span>
           </div>
         </div>
         <p className="mt-2 text-xs font-medium text-amber-800/80 dark:text-amber-400/70">
-          Click to view moderate variance cows
+          {t("risk.kpi_monitor_hint", "Click to view moderate variance cows")}
         </p>
       </div>
 
-      {/* 3. HIGH ATTENTION */}
       <div
         onClick={() => onSelectFilter("high_attention")}
         className={`relative flex flex-col justify-between rounded-2xl p-5 transition-all duration-200 cursor-pointer select-none shadow-xs ${
@@ -107,7 +107,7 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
         <div>
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-400">
-              High Attention
+              {t("risk.kpi_high", "High Attention")}
             </span>
             <div className="flex items-center gap-1.5">
               {activeFilter === "high_attention" ? (
@@ -125,16 +125,15 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
               {isLoading ? "…" : kpis.high_attention}
             </span>
             <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-              {kpis.high_attention === 1 ? "cow" : "cows"} requiring action
+              {t("risk.kpi_high_sub", "{count} cows requiring action", { count: kpis.high_attention })}
             </span>
           </div>
         </div>
         <p className="mt-2 text-xs font-medium text-rose-800/80 dark:text-rose-400/70">
-          Click to view critical action cows
+          {t("risk.kpi_high_hint", "Click to view critical action cows")}
         </p>
       </div>
 
-      {/* 4. COWS FLAGGED (7-DAY) */}
       <div
         onClick={() => onSelectFilter("flagged_7d")}
         className={`relative flex flex-col justify-between rounded-2xl p-5 transition-all duration-200 cursor-pointer select-none shadow-xs ${
@@ -146,7 +145,7 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
         <div>
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              Cows Flagged (7-Day)
+              {t("risk.kpi_7d", "Cows Flagged (7-Day)")}
             </span>
             <div className="flex items-center gap-1.5">
               {activeFilter === "flagged_7d" ? (
@@ -164,12 +163,12 @@ export const RiskKpiRow: React.FC<RiskKpiRowProps> = ({
               {isLoading ? "…" : kpis.cases_this_week}
             </span>
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              {kpis.cases_this_week === 1 ? "cow flagged" : "cows flagged"}
+              {t("risk.kpi_7d_sub", "{count} cows flagged", { count: kpis.cases_this_week })}
             </span>
           </div>
         </div>
         <p className="mt-2 text-xs font-medium text-slate-500 dark:text-[#A1A1AA]/70">
-          Click to view 7-day active cows
+          {t("risk.kpi_7d_hint", "Click to view 7-day active cows")}
         </p>
       </div>
     </div>

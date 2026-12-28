@@ -69,7 +69,7 @@ export default function Sidebar() {
               DairyVision <span className="text-emerald-600 dark:text-emerald-400">AI</span>
             </div>
             <div className="mt-1 text-[11px] font-normal text-slate-500 dark:text-[#71717A]">
-              Farm intelligence workspace
+              {t("common.workspace_subtitle", "Farm intelligence workspace")}
             </div>
           </div>
         </div>
@@ -83,13 +83,13 @@ export default function Sidebar() {
             {t("status.active_farm", "Active Farm")}
           </span>
           <span className="font-semibold text-slate-900 dark:text-[#F4F4F5] truncate block mt-0.5">
-            {currentFarmName || "No Farm Selected"}
+            {currentFarmName || t("common.no_farm_selected", "No Farm Selected")}
           </span>
         </div>
       </div>
 
       {/* Navigation Groups */}
-      <nav className="flex-1 space-y-4" aria-label="Primary navigation">
+      <nav className="flex-1 space-y-4" aria-label={t("common.primary_nav", "Primary navigation")}>
         {navSections.map((section) => (
           <div key={section.titleKey} className="space-y-1">
             <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-[#71717A]">

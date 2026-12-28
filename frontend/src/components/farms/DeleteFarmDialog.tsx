@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { useLanguage } from "@/context/LanguageContext";
+
 export default function DeleteFarmDialog({
   open,
   onClose,
@@ -13,16 +16,21 @@ export default function DeleteFarmDialog({
   farmName?: string | null;
   error?: string;
 }) {
-  if (!open) return null;
+  const { t } = useLanguage();
+  if (!open || typeof document === "undefined") return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <div className="w-full max-w-md rounded bg-white p-6 shadow-xl">
-        <h3 className="mb-4 text-lg font-semibold">Delete Farm</h3>
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <h3 className="mb-4 text-lg font-semibold">
+          {t("farm.delete_title", "Delete Farm")}
+        </h3>
         <p className="mb-4">
-          Are you sure you want to delete{" "}
-          <strong>{farmName ?? "this farm"}</strong>? This action cannot be
-          undone.
+          {t(
+            "farm.delete_confirm",
+            "Are you sure you want to delete {name}? This action cannot be undone.",
+            { name: farmName ?? t("farm.this_farm", "this farm") },
+          )}
         </p>
 
         {error && <div className="text-rose-600 text-sm mb-4">{error}</div>}
@@ -30,20 +38,21 @@ export default function DeleteFarmDialog({
         <div className="flex justify-end gap-2">
           <button
             onClick={onClose}
-            className="rounded border px-3 py-1"
+            className="rounded-xl border px-3 py-1.5 text-sm"
             disabled={loading}
           >
-            Cancel
+            {t("action.cancel", "Cancel")}
           </button>
           <button
             onClick={onDelete}
-            className="rounded bg-rose-600 px-3 py-1 text-white"
+            className="rounded-xl bg-rose-600 px-3 py-1.5 text-sm text-white"
             disabled={loading}
           >
-            {loading ? "Deleting..." : "Delete"}
+            {loading ? t("action.deleting", "Deleting…") : t("action.delete", "Delete")}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

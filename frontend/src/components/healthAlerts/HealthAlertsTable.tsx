@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { HealthAlert } from "@/services/healthAlert";
+import { useLanguage } from "@/context/LanguageContext";
+import { formatLocalizedDate, translateCowName } from "@/utils/localize";
 
 export default function HealthAlertsTable({
   data,
@@ -13,67 +15,57 @@ export default function HealthAlertsTable({
   onOpenResolve: (alert: HealthAlert) => void;
 }) {
   const navigate = useNavigate();
+  const { t, language } = useLanguage();
 
   if (!data || data.length === 0) {
     return (
       <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-8 text-center text-slate-600 dark:text-[#A1A1AA] shadow-sm">
-        <p className="text-base font-medium">🌱 All cows look healthy!</p>
+        <p className="text-base font-medium">🌱 {t("health.all_healthy", "All cows look healthy!")}</p>
         <p className="mt-1 text-sm text-slate-500 dark:text-[#A1A1AA]/80">
-          No health issues have been detected from your recent observations.
+          {t("alert.no_issues_desc", "No health issues have been detected from your recent observations.")}
         </p>
       </div>
     );
   }
 
   function getCowDisplayName(alert: HealthAlert): string {
-    if (alert.cow_name && !alert.cow_name.startsWith("Cow ")) return alert.cow_name;
-    if (alert.cow?.name) return alert.cow.name;
-    if (cowNameById[alert.cow_id]) return cowNameById[alert.cow_id];
-    return "Unknown cow";
-  }
-
-
-  function formatDate(isoString: string): string {
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return isoString;
-    }
+    if (alert.cow_name && !alert.cow_name.startsWith("Cow ")) return translateCowName(alert.cow_name, language);
+    if (alert.cow?.name) return translateCowName(alert.cow.name, language);
+    if (cowNameById[alert.cow_id]) return translateCowName(cowNameById[alert.cow_id], language);
+    return t("common.unknown_cow", "Unknown cow");
   }
 
   function getRiskTitle(alert: HealthAlert): string {
     const atype = (alert.alert_type || "").toLowerCase();
     const desc = (alert.description || "").toLowerCase();
-    if (atype.includes("heat") || desc.includes("heat")) return "Heat Stress";
-    if (atype.includes("milk") || desc.includes("milk")) return "Milk Drop";
-    if (atype.includes("temp") || atype.includes("fever") || desc.includes("fever") || desc.includes("temperature")) return "High Temperature";
-    if (atype === "health_condition" || desc.includes("condition") || desc.includes("symptom")) return "Health Condition";
-    return "Health Condition";
+    if (atype.includes("heat") || desc.includes("heat")) return t("alert.heat_stress", "Heat Stress");
+    if (atype.includes("milk") || desc.includes("milk")) return t("alert.milk_drop_short", "Milk Drop");
+    if (atype.includes("temp") || atype.includes("fever") || desc.includes("fever") || desc.includes("temperature")) return t("alert.high_temp", "High Temperature");
+    return t("alert.health_condition", "Health Condition");
   }
-
 
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] shadow-sm">
       <table className="w-full table-auto">
         <thead className="bg-slate-50 dark:bg-[#1B1D20] text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#A1A1AA]">
           <tr>
-            <th className="px-4 py-3.5">Cow</th>
-            <th className="px-4 py-3.5">Risk</th>
-            <th className="px-4 py-3.5">Severity</th>
-            <th className="px-4 py-3.5">Date</th>
-            <th className="px-4 py-3.5">Status</th>
-            <th className="px-4 py-3.5">Actions</th>
+            <th className="px-4 py-3.5">{t("obs.cow", "Cow")}</th>
+            <th className="px-4 py-3.5">{t("common.risk", "Risk")}</th>
+            <th className="px-4 py-3.5">{t("common.severity", "Severity")}</th>
+            <th className="px-4 py-3.5">{t("obs.date", "Date")}</th>
+            <th className="px-4 py-3.5">{t("cow_dialog.status", "Status")}</th>
+            <th className="px-4 py-3.5">{t("obs.actions", "Actions")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-[#27272A] text-sm text-slate-700 dark:text-[#A1A1AA]">
           {data.map((alert) => {
             const isCritical = alert.alert_level === "Critical";
             const isWarning = alert.alert_level === "Warning";
+            const levelLabel = isCritical
+              ? t("status.critical", "Critical")
+              : isWarning
+              ? t("status.warning", "Warning")
+              : t("status.normal", "Normal");
             return (
               <tr key={alert.id} className="hover:bg-slate-50 dark:hover:bg-[#1B1D20]/50">
                 <td className="px-4 py-4 font-semibold text-slate-900 dark:text-[#F4F4F5]">
@@ -90,11 +82,11 @@ export default function HealthAlertsTable({
                         : "bg-emerald-100 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
                     }`}
                   >
-                    {alert.alert_level}
+                    {levelLabel}
                   </span>
                 </td>
                 <td className="px-4 py-4 text-slate-500 dark:text-[#A1A1AA]">
-                  {formatDate(alert.created_at)}
+                  {formatLocalizedDate(alert.created_at, language)}
                 </td>
                 <td className="px-4 py-4">
                   <span
@@ -104,7 +96,7 @@ export default function HealthAlertsTable({
                         : "bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300"
                     }`}
                   >
-                    {alert.resolved ? "Resolved" : "Active"}
+                    {alert.resolved ? t("common.resolved", "Resolved") : t("common.active", "Active")}
                   </span>
                 </td>
                 <td className="px-4 py-4">
@@ -114,19 +106,17 @@ export default function HealthAlertsTable({
                       onClick={() => onOpenDetails(alert)}
                       className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3 py-1 text-xs text-slate-700 dark:text-[#F4F4F5] hover:bg-slate-50 dark:hover:bg-[#151719]"
                     >
-                      Details
+                      {t("common.details", "Details")}
                     </button>
                     {alert.prediction_id ? (
                       <button
                         type="button"
                         onClick={() =>
-                          navigate(
-                            `/predictions?predictionId=${alert.prediction_id}`,
-                          )
+                          navigate(`/predictions?predictionId=${alert.prediction_id}`)
                         }
                         className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3 py-1 text-xs text-slate-700 dark:text-[#F4F4F5] hover:bg-slate-50 dark:hover:bg-[#151719]"
                       >
-                        Prediction
+                        {t("alert.prediction_btn", "Prediction")}
                       </button>
                     ) : null}
                     {!alert.resolved ? (
@@ -135,7 +125,7 @@ export default function HealthAlertsTable({
                         onClick={() => onOpenResolve(alert)}
                         className="rounded-2xl border border-sky-600 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 px-3 py-1 text-xs font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50"
                       >
-                        Resolve
+                        {t("action.resolve", "Resolve")}
                       </button>
                     ) : null}
                   </div>
@@ -148,4 +138,3 @@ export default function HealthAlertsTable({
     </div>
   );
 }
-

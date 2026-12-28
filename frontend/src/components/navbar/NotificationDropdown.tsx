@@ -2,21 +2,52 @@ import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Bell, Check, Clock, AlertTriangle, Info, ShieldAlert } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { formatDistanceToNow } from "date-fns";
 import api from "@/services/api";
 import { useLanguage } from "@/context/LanguageContext";
+import { translateCowName, translateRiskText } from "@/utils/localize";
 
 interface HealthAlert {
   id: string;
   cow_id: string;
-  alert_level: "low" | "medium" | "high" | "critical";
-  message: string;
+  cow_name?: string;
+  alert_level: string;
+  alert_type?: string;
+  risk_display_name?: string;
+  why_explanation?: string;
+  description?: string;
+  message?: string;
   resolved: boolean;
   created_at: string;
 }
 
 export function NotificationDropdown() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+
+  const formatTimeAgo = (iso: string) => {
+    try {
+      const diffMs = Date.now() - new Date(iso).getTime();
+      const mins = Math.max(0, Math.floor(diffMs / 60000));
+      if (mins < 1) return t("notifications.just_now", "just now");
+      if (mins < 60) return t("notifications.mins_ago", "{n}m ago", { n: mins });
+      const hours = Math.floor(mins / 60);
+      if (hours < 24) return t("notifications.hours_ago", "{n}h ago", { n: hours });
+      const days = Math.floor(hours / 24);
+      return t("notifications.days_ago", "{n}d ago", { n: days });
+    } catch {
+      return iso;
+    }
+  };
+
+  const getAlertText = (alert: HealthAlert) => {
+    if (alert.why_explanation) return alert.why_explanation;
+    const raw = alert.message || alert.description || alert.alert_type || "";
+    const translated = translateRiskText(raw, language);
+    if (alert.cow_name) {
+      const cname = translateCowName(alert.cow_name, language);
+      return translated ? `${cname} — ${translated}` : cname;
+    }
+    return translated;
+  };
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -58,9 +89,11 @@ export function NotificationDropdown() {
   });
 
   const getAlertIcon = (level: string) => {
-    switch (level) {
+    const lv = (level || "").toLowerCase();
+    switch (lv) {
       case "critical": return <ShieldAlert className="h-4 w-4 text-rose-600" />;
-      case "high": return <AlertTriangle className="h-4 w-4 text-orange-500" />;
+      case "high":
+      case "warning": return <AlertTriangle className="h-4 w-4 text-orange-500" />;
       case "medium": return <Clock className="h-4 w-4 text-amber-500" />;
       default: return <Info className="h-4 w-4 text-blue-500" />;
     }
@@ -68,9 +101,11 @@ export function NotificationDropdown() {
 
   const getAlertBg = (level: string, resolved: boolean) => {
     if (resolved) return "bg-slate-50 dark:bg-[#151719]/60";
-    switch (level) {
+    const lv = (level || "").toLowerCase();
+    switch (lv) {
       case "critical": return "bg-rose-50/50 dark:bg-rose-950/25";
-      case "high": return "bg-orange-50/50 dark:bg-orange-950/25";
+      case "high":
+      case "warning": return "bg-orange-50/50 dark:bg-orange-950/25";
       case "medium": return "bg-amber-50/50 dark:bg-amber-950/25";
       default: return "bg-blue-50/50 dark:bg-blue-950/25";
     }
@@ -144,10 +179,10 @@ export function NotificationDropdown() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className={`text-xs ${alert.resolved ? "text-slate-600 dark:text-[#A1A1AA]" : "font-semibold text-slate-900 dark:text-[#F4F4F5]"} line-clamp-2`}>
-                        {alert.message}
+                        {getAlertText(alert)}
                       </p>
                       <p className="text-[10px] text-slate-400 dark:text-[#71717A] mt-1.5 flex items-center justify-between">
-                        <span>{formatDistanceToNow(new Date(alert.created_at), { addSuffix: true })}</span>
+                        <span>{formatTimeAgo(alert.created_at)}</span>
                         {!alert.resolved && (
                           <button
                             onClick={(e) => {

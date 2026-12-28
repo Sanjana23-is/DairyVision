@@ -24,8 +24,14 @@ function isTokenExpired(token: string): boolean {
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('dairyvision_access_token');
+  const lang = localStorage.getItem('dairyvision_lang') || 'en';
   // Ensure headers object exists
   config.headers = config.headers ?? {};
+  try {
+    (config.headers as any)['X-Language'] = lang;
+  } catch (e) {
+    config.headers = { ...(config.headers as any), 'X-Language': lang };
+  }
   if (token) {
     if (isTokenExpired(token)) {
       localStorage.removeItem("dairyvision_access_token");

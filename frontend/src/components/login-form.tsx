@@ -111,7 +111,7 @@ export function LoginForm({ className, onSuccess, ...props }: LoginFormProps) {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? t("auth.hide_password", "Hide password") : t("auth.show_password", "Show password")}
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" />

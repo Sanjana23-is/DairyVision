@@ -7,6 +7,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
+import { useLanguage } from "@/context/LanguageContext";
 
 export type SimpleLineChartPoint = {
   label: string;
@@ -14,6 +15,7 @@ export type SimpleLineChartPoint = {
 };
 
 function SimpleTooltip({ active, payload, valueLabel }: any) {
+  const { t } = useLanguage();
   if (!active || !payload || !payload.length) return null;
   const item = payload[0].payload;
   const val = item.value;
@@ -24,7 +26,7 @@ function SimpleTooltip({ active, payload, valueLabel }: any) {
       <div className="text-slate-600">
         {valueLabel}:{" "}
         <span className="font-bold text-emerald-700">
-          {val !== null && val !== undefined ? val : "N/A"}
+          {val !== null && val !== undefined ? val : t("common.na", "N/A")}
         </span>
       </div>
     </div>
@@ -42,6 +44,7 @@ export default function SimpleLineChart({
   valueLabel: string;
   color?: string;
 }) {
+  const { t } = useLanguage();
   const chartData = data.map((d) => ({
     label: d.label,
     value: d.value ?? 0,
@@ -54,13 +57,13 @@ export default function SimpleLineChart({
           <div className="text-sm font-medium text-slate-700">{title}</div>
           <div className="mt-0.5 text-xs text-slate-500">{valueLabel}</div>
         </div>
-        <div className="text-xs text-slate-400">Last {data.length} days</div>
+        <div className="text-xs text-slate-400">{t("common.last_n_days", "Last {n} days", { n: data.length })}</div>
       </div>
 
       <div className="h-56 w-full mt-2">
         {chartData.length === 0 ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
-            No data available
+            {t("common.no_data", "No data available")}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">

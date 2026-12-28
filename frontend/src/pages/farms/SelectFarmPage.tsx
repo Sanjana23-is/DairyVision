@@ -1,25 +1,30 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchFarms, Farm, createFarm, CreateFarmPayload } from "@/services/farm";
+import { fetchFarms, Farm, createFarm, updateFarm, CreateFarmPayload } from "@/services/farm";
 import { fetchCows } from "@/services/cow";
 import { fetchHealthAlerts } from "@/services/healthAlert";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import AddFarmDialog from "@/components/farms/AddFarmDialog";
+import EditFarmDialog from "@/components/farms/EditFarmDialog";
 import {
   Plus,
   Users,
   AlertTriangle,
   MapPin,
   ArrowRight,
+  Pencil,
 } from "lucide-react";
 
 export default function SelectFarmPage() {
-  const { user, setCurrentFarm } = useAuth();
+  const { user, currentFarmId, setCurrentFarm } = useAuth();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const [isCreatingModal, setIsCreatingModal] = useState(false);
+  const [editingFarm, setEditingFarm] = useState<Farm | null>(null);
 
   // Form state for onboarding (0 farms)
   const [farmName, setFarmName] = useState("");
@@ -76,6 +81,18 @@ export default function SelectFarmPage() {
     },
   });
 
+  const updateMut = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Partial<CreateFarmPayload> }) =>
+      updateFarm(id, payload),
+    onSuccess: (updatedFarm: Farm) => {
+      queryClient.invalidateQueries({ queryKey: ["farms"] });
+      if (updatedFarm.id === currentFarmId) {
+        setCurrentFarm(updatedFarm.id, updatedFarm.name ?? null);
+      }
+      setEditingFarm(null);
+    },
+  });
+
   const handleSelectFarm = (farm: Farm) => {
     setCurrentFarm(farm.id, farm.name ?? null);
     queryClient.invalidateQueries();
@@ -97,7 +114,7 @@ export default function SelectFarmPage() {
   if (isFarmsLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-200 text-xs font-semibold">
-        Loading farm workspaces...
+        {t("farm.loading_workspaces", "Loading farm workspaces...")}
       </div>
     );
   }
@@ -139,7 +156,7 @@ export default function SelectFarmPage() {
             </span>
           </div>
           <p className="text-xs text-slate-200/90 font-normal pl-10">
-            Smarter decisions. Healthier herds. Better farms.
+            {t("farm.tagline", "Smarter decisions. Healthier herds. Better farms.")}
           </p>
         </div>
       </div>
@@ -151,62 +168,62 @@ export default function SelectFarmPage() {
           <div className="w-full max-w-[480px] rounded-[24px] bg-white dark:bg-[#151719] p-8 sm:p-9 shadow-2xl ring-1 ring-slate-900/5 dark:ring-[#27272A] border border-transparent dark:border-[#27272A] space-y-6">
             <div className="space-y-1 text-left">
               <span className="text-[11.5px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                WELCOME TO DAIRYVISION AI
+                {t("farm.welcome_eyebrow", "WELCOME TO DAIRYVISION AI")}
               </span>
               <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-slate-900 dark:text-[#F4F4F5] leading-snug mt-1">
-                Let's set up your farm
+                {t("farm.setup_title", "Let's set up your farm")}
               </h1>
               <p className="text-[14px] font-normal text-slate-500 dark:text-[#A1A1AA] mt-1">
-                Enter your dairy farm details to activate yield predictions, cattle health alerts, and daily tracking.
+                {t("farm.setup_desc", "Enter your dairy farm details to activate yield predictions, cattle health alerts, and daily tracking.")}
               </p>
             </div>
 
             <form onSubmit={handleOnboardingSubmit} className="space-y-4 text-xs font-sans">
               <div>
                 <label className="block text-[13px] font-medium text-slate-700 dark:text-[#F4F4F5] mb-1.5">
-                  Farm Name <span className="text-rose-500">*</span>
+                  {t("farm.name", "Farm Name")} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={farmName}
                   onChange={(e) => setFarmName(e.target.value)}
-                  placeholder="e.g. Luna Dairy Farm"
+                  placeholder={t("farm.name_placeholder", "e.g. Luna Dairy Farm")}
                   className="h-11 w-full rounded-xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3.5 text-[14px] text-slate-900 dark:text-[#F4F4F5] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-600 focus:ring-emerald-600/20 font-medium"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[13px] font-medium text-slate-700 dark:text-[#F4F4F5] mb-1.5">City / District</label>
+                  <label className="block text-[13px] font-medium text-slate-700 dark:text-[#F4F4F5] mb-1.5">{t("farm.city", "City / District")}</label>
                   <input
                     type="text"
                     value={locationCity}
                     onChange={(e) => setLocationCity(e.target.value)}
-                    placeholder="e.g. Anand"
+                    placeholder={t("farm.city_placeholder", "e.g. Anand")}
                     className="h-11 w-full rounded-xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3.5 text-[14px] text-slate-900 dark:text-[#F4F4F5] focus:border-emerald-600 focus:ring-emerald-600/20"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[13px] font-medium text-slate-700 dark:text-[#F4F4F5] mb-1.5">Country</label>
+                  <label className="block text-[13px] font-medium text-slate-700 dark:text-[#F4F4F5] mb-1.5">{t("farm.country", "Country")}</label>
                   <input
                     type="text"
                     value={locationCountry}
                     onChange={(e) => setLocationCountry(e.target.value)}
-                    placeholder="e.g. India"
+                    placeholder={t("farm.country_placeholder", "e.g. India")}
                     className="h-11 w-full rounded-xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-3.5 text-[14px] text-slate-900 dark:text-[#F4F4F5] focus:border-emerald-600 focus:ring-emerald-600/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 dark:text-[#F4F4F5] mb-1.5">Description (Optional)</label>
+                <label className="block text-[13px] font-medium text-slate-700 dark:text-[#F4F4F5] mb-1.5">{t("farm.desc_optional", "Description (Optional)")}</label>
                 <textarea
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Short notes about your dairy herd..."
+                  placeholder={t("farm.desc_placeholder", "Short notes about your dairy herd...")}
                   className="w-full rounded-xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] p-3 text-[14px] text-slate-900 dark:text-[#F4F4F5] focus:border-emerald-600 focus:ring-emerald-600/20 resize-none"
                 />
               </div>
@@ -222,7 +239,7 @@ export default function SelectFarmPage() {
                 disabled={createMut.isPending || !farmName.trim()}
                 className="h-12 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium text-[15px] shadow-sm transition-all duration-150 border-0 disabled:opacity-50"
               >
-                <span>{createMut.isPending ? "Creating Farm Workspace..." : "Create Farm & Continue →"}</span>
+                <span>{createMut.isPending ? t("farm.creating_workspace", "Creating Farm Workspace...") : t("farm.create_continue", "Create Farm & Continue →")}</span>
               </button>
             </form>
           </div>
@@ -232,13 +249,13 @@ export default function SelectFarmPage() {
             {/* Header inside parent card */}
             <div className="space-y-1">
               <span className="text-[11.5px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                WELCOME BACK, {user?.full_name?.toUpperCase() || "FARM MANAGER"}
+                {t("farm.welcome_back_user", "WELCOME BACK, {name}", { name: user?.full_name?.toUpperCase() || "FARM MANAGER" })}
               </span>
               <h1 className="text-[26px] sm:text-[30px] font-bold tracking-tight text-slate-900 dark:text-[#F4F4F5] leading-snug">
-                Choose a farm to continue
+                {t("farm.choose_title", "Choose a farm to continue")}
               </h1>
               <p className="text-[15px] font-normal text-slate-500 dark:text-[#A1A1AA]">
-                Select an active farm workspace or create a new dairy farm location.
+                {t("farm.choose_desc", "Select an active farm workspace or create a new dairy farm location.")}
               </p>
             </div>
 
@@ -252,7 +269,7 @@ export default function SelectFarmPage() {
                     ? `${farm.location_city ?? ""}${
                         farm.location_city && farm.location_country ? ", " : ""
                       }${farm.location_country ?? ""}`
-                    : "Location not specified";
+                    : t("farm.location_not_specified", "Location not specified");
 
                 return (
                   <div
@@ -269,6 +286,15 @@ export default function SelectFarmPage() {
                             <span className="truncate">{locationStr}</span>
                           </div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => setEditingFarm(farm)}
+                          title={t("farm.edit_action", "Edit Farm Details")}
+                          aria-label={`${t("farm.edit_short", "Edit")} ${farm.name}`}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] text-slate-500 dark:text-[#A1A1AA] hover:text-emerald-700 dark:hover:text-emerald-400 hover:border-emerald-300 transition"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
                       </div>
 
                       {/* Real Metrics */}
@@ -277,7 +303,7 @@ export default function SelectFarmPage() {
                           <Users className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <div>
                             <span className="font-bold text-slate-900 dark:text-[#F4F4F5]">{cowCount}</span>
-                            <span className="text-slate-500 dark:text-[#A1A1AA] ml-1 text-[11px]">cows</span>
+                            <span className="text-slate-500 dark:text-[#A1A1AA] ml-1 text-[11px]">{t("common.cows_lower", "cows")}</span>
                           </div>
                         </div>
 
@@ -289,7 +315,7 @@ export default function SelectFarmPage() {
                           />
                           <div>
                             <span className="font-bold text-slate-900 dark:text-[#F4F4F5]">{alertCount}</span>
-                            <span className="text-slate-500 dark:text-[#A1A1AA] ml-1 text-[11px]">alerts</span>
+                            <span className="text-slate-500 dark:text-[#A1A1AA] ml-1 text-[11px]">{t("common.alerts_lower", "alerts")}</span>
                           </div>
                         </div>
                       </div>
@@ -300,7 +326,7 @@ export default function SelectFarmPage() {
                       onClick={() => handleSelectFarm(farm)}
                       className="w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium text-xs shadow-sm transition-all duration-150 border-0"
                     >
-                      <span>Enter Farm</span>
+                      <span>{t("farm.enter_farm", "Enter Farm")}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -316,7 +342,7 @@ export default function SelectFarmPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-[#F4F4F5] hover:text-emerald-700 dark:hover:text-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-all duration-150 shadow-2xs"
               >
                 <Plus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                <span>Create Another Farm</span>
+                <span>{t("farm.create_another", "Create Another Farm")}</span>
               </button>
             </div>
           </div>
@@ -327,7 +353,7 @@ export default function SelectFarmPage() {
       <div className="relative z-10 w-full max-w-[1440px] mx-auto flex items-center justify-between gap-4 text-xs text-slate-300/80">
         <div className="flex items-center gap-2 text-emerald-400 font-medium">
           <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Live farm intelligence</span>
+          <span>{t("farm.live_intel", "Live farm intelligence")}</span>
         </div>
 
         <p className="text-slate-300/70 font-normal">
@@ -345,6 +371,19 @@ export default function SelectFarmPage() {
         loading={createMut.status === "pending"}
         error={createMut.error ? ((createMut.error as any)?.response?.data?.detail || createMut.error.message) : undefined}
         onCreate={(payload) => createMut.mutate(payload)}
+      />
+
+      {/* Farm Edit Modal */}
+      <EditFarmDialog
+        open={!!editingFarm}
+        farm={editingFarm}
+        onClose={() => {
+          updateMut.reset();
+          setEditingFarm(null);
+        }}
+        loading={updateMut.status === "pending"}
+        error={updateMut.error ? ((updateMut.error as any)?.response?.data?.detail || updateMut.error.message) : undefined}
+        onSave={(id, payload) => updateMut.mutate({ id, payload })}
       />
     </div>
   );

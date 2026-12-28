@@ -220,4 +220,33 @@ def test_actionable_advice_mapping():
     advice_neutral = svc._generate_actionable_advice([{"feature": "feed", "shap_value": -0.01}])
     assert "within the model's expected range" in advice_neutral.lower()
 
+    # health_status top negative -> health advice
+    advice_health = svc._generate_actionable_advice([{"feature": "health_status", "shap_value": -1.1}])
+    assert "health stress" in advice_health.lower()
+
+
+def test_health_status_formatting_and_sick_narrative():
+    from app.services.explainability_service import (
+        ExplainabilityService,
+        format_feature_value,
+        get_display_feature_name,
+    )
+
+    assert get_display_feature_name("health_status") == "Cow Health Status"
+    assert format_feature_value("health_status", 0.0) == "Healthy"
+    assert format_feature_value("health_status", 1.0) == "Sick / Health Issue"
+
+    svc = ExplainabilityService(None)
+    narrative = svc._generate_narrative(
+        10.5,
+        [],
+        [{"display_name": "Cow Age (Years)", "value_formatted": "3.3 yrs", "shap_value": -0.8}],
+        cow_name="Ganga",
+        cow_status="sick",
+        health_condition="fever",
+    )
+    assert "Sick (fever)" in narrative
+    assert "Ganga" in narrative
+
+
 

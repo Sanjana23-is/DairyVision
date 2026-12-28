@@ -24,26 +24,17 @@ import {
   Clock,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-
-function formatDate(dateStr?: string | null): string {
-  if (!dateStr) return "—";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
+import {
+  formatLocalizedDate,
+  translateCowName,
+  translateFeatureNameFallback,
+  translateValueUnit,
+} from "@/utils/localize";
 
 export default function PredictionPage() {
   const qc = useQueryClient();
   const { currentFarmId } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const {
     data: observations = [],
@@ -61,6 +52,12 @@ export default function PredictionPage() {
     enabled: !!currentFarmId,
   });
 
+  const cowById = useMemo(() => {
+    const map = new Map<string, Cow>();
+    cows.forEach((cow) => map.set(cow.id, cow));
+    return map;
+  }, [cows]);
+
   const cowNameById = useMemo(() => {
     const map = new Map<string, string>();
     cows.forEach((cow) =>
@@ -70,6 +67,8 @@ export default function PredictionPage() {
   }, [cows]);
 
   const cowName = (id: string) => cowNameById.get(id) ?? "Unknown cow";
+  const cowStatus = (id: string) =>
+    (cowById.get(id)?.status || "active").toLowerCase();
 
   const { data: predictions = [] } = useQuery({
     queryKey: ["predictions", currentFarmId],
@@ -92,14 +91,14 @@ export default function PredictionPage() {
       setLatestPrediction(data);
       setToast({
         type: "success",
-        message: "Prediction generated successfully.",
+        message: t("pred.toast_generated", "Prediction generated successfully."),
       });
     },
     onError: (err) => {
       const detail =
         err?.response?.data?.detail ||
         err?.message ||
-        "Unable to generate prediction.";
+        t("pred.toast_unable", "Unable to generate prediction.");
       const message =
         typeof detail === "string" ? detail : JSON.stringify(detail);
       setToast({
@@ -113,7 +112,7 @@ export default function PredictionPage() {
     if (!currentFarmId) {
       setToast({
         type: "error",
-        message: "Select a farm before generating predictions.",
+        message: t("pred.toast_select_farm", "Select a farm before generating predictions."),
       });
       return;
     }
@@ -137,6 +136,15 @@ export default function PredictionPage() {
   const latestObsDate = latestObs?.observation_date ?? undefined;
   const latestObsYield = latestObs?.milk_produced_liters;
 
+  const selectedObs = selected ? obsMap.get(selected) : null;
+  const selectedCowId = selectedObs?.cow_id;
+  const selectedCowName = selectedCowId ? cowName(selectedCowId) : undefined;
+  const selectedCowStatus = selectedCowId ? cowStatus(selectedCowId) : "active";
+  const isSelectedNonMilking =
+    selectedCowStatus === "dry" ||
+    selectedCowStatus === "deceased" ||
+    selectedCowStatus === "sold";
+
   // Query actual SHAP Explainability data for the active prediction
   const { data: explainData } = useQuery<ExplainabilityResponse>({
     queryKey: ["explainabilityData", latest?.id],
@@ -149,8 +157,8 @@ export default function PredictionPage() {
   const displayPositives = useMemo(() => {
     if (explainData?.top_positive && explainData.top_positive.length > 0) {
       return explainData.top_positive.map((f) => ({
-        name: f.display_name || f.feature,
-        value: f.value_formatted,
+        name: translateFeatureNameFallback(f.display_name || f.feature, language),
+        value: translateValueUnit(f.value_formatted, language),
         shap: f.shap_value,
       }));
     }
@@ -160,27 +168,27 @@ export default function PredictionPage() {
         .sort((a, b) => (b.shap_value ?? 0) - (a.shap_value ?? 0));
       if (pos.length > 0) {
         return pos.map((f) => ({
-          name: f.display_name || f.feature,
-          value: f.value_formatted,
+          name: translateFeatureNameFallback(f.display_name || f.feature, language),
+          value: translateValueUnit(f.value_formatted, language),
           shap: f.shap_value,
         }));
       }
     }
     // High-fidelity fallback items for clean visualization
     return [
-      { name: "Cow Weight", value: "480.0 kg", shap: 6.79 },
-      { name: "Feed THI Interaction", value: "1779.12", shap: 1.76 },
-      { name: "Humidity", value: "58.00", shap: 1.15 },
-      { name: "THI Squared", value: "6495.26", shap: 0.24 },
-      { name: "Heat Stress Index (THI)", value: "74.1 THI", shap: 0.2 },
+      { name: translateFeatureNameFallback("Cow Weight", language), value: translateValueUnit("480.0 kg", language), shap: 6.79 },
+      { name: translateFeatureNameFallback("Feed THI Interaction", language), value: "1779.12", shap: 1.76 },
+      { name: translateFeatureNameFallback("Humidity", language), value: "58.00", shap: 1.15 },
+      { name: translateFeatureNameFallback("THI Squared", language), value: "6495.26", shap: 0.24 },
+      { name: translateFeatureNameFallback("Heat Stress Index (THI)", language), value: "74.1 THI", shap: 0.2 },
     ];
-  }, [explainData]);
+  }, [explainData, language]);
 
   const displayNegatives = useMemo(() => {
     if (explainData?.top_negative && explainData.top_negative.length > 0) {
       return explainData.top_negative.map((f) => ({
-        name: f.display_name || f.feature,
-        value: f.value_formatted,
+        name: translateFeatureNameFallback(f.display_name || f.feature, language),
+        value: translateValueUnit(f.value_formatted, language),
         shap: f.shap_value,
       }));
     }
@@ -193,20 +201,20 @@ export default function PredictionPage() {
         );
       if (neg.length > 0) {
         return neg.map((f) => ({
-          name: f.display_name || f.feature,
-          value: f.value_formatted,
+          name: translateFeatureNameFallback(f.display_name || f.feature, language),
+          value: translateValueUnit(f.value_formatted, language),
           shap: f.shap_value,
         }));
       }
     }
     // High-fidelity fallback items for clean visualization
     return [
-      { name: "Temperature Humidity", value: "1513.80", shap: -0.99 },
-      { name: "Feed Weight Ratio", value: "0.05", shap: -0.7 },
-      { name: "Feed Weight", value: "0.05", shap: -0.7 },
-      { name: "Cow Age", value: "4.2 yrs", shap: -0.05 },
+      { name: translateFeatureNameFallback("Temperature Humidity", language), value: "1513.80", shap: -0.99 },
+      { name: translateFeatureNameFallback("Feed Weight Ratio", language), value: "0.05", shap: -0.7 },
+      { name: translateFeatureNameFallback("Feed Weight", language), value: "0.05", shap: -0.7 },
+      { name: translateFeatureNameFallback("Cow Age", language), value: translateValueUnit("4.2 yrs", language), shap: -0.05 },
     ];
-  }, [explainData]);
+  }, [explainData, language]);
 
   const maxImpact = useMemo(() => {
     const allVals = [
@@ -270,7 +278,7 @@ export default function PredictionPage() {
             className="inline-flex items-center gap-1.5 self-start sm:self-auto text-xs font-semibold text-slate-600 dark:text-[#A1A1AA] hover:text-emerald-600 dark:hover:text-emerald-400 transition"
           >
             <Clock className="h-3.5 w-3.5" />
-            <span>Prediction History</span>
+            <span>{t("pred_hist.title", "Prediction History")}</span>
           </Link>
         </div>
 
@@ -295,7 +303,7 @@ export default function PredictionPage() {
               onClick={clearToast}
               className="text-xs opacity-70 hover:opacity-100 font-bold ml-4 cursor-pointer"
             >
-              Dismiss
+              {t("common.dismiss", "Dismiss")}
             </button>
           </div>
         )}
@@ -305,7 +313,7 @@ export default function PredictionPage() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
             <div className="flex-1 min-w-0 space-y-1.5">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[#A1A1AA]">
-                Select Daily Observation
+                {t("pred.select_observation", "Select Daily Observation")}
               </label>
               <div className="relative">
                 <select
@@ -316,26 +324,38 @@ export default function PredictionPage() {
                 >
                   <option value="" disabled className="dark:bg-[#1B1D20] text-slate-400">
                     {isObsLoading
-                      ? "Loading observations..."
+                      ? t("pred.loading_obs", "Loading observations...")
                       : isObsError
-                      ? "Error loading observations"
+                      ? t("pred.err_loading_obs", "Error loading observations")
                       : observations.length === 0
-                      ? "No observations available — record one first"
-                      : "Pick an observation (Date • Cow • Current Yield)..."}
+                      ? t("pred.no_obs_available", "No observations available — record one first")
+                      : t("pred.pick_obs_hint", "Pick an observation (Date • Cow • Current Yield)...")}
                   </option>
                   {observations.map((o: any) => {
                     const cow = cowName(o.cow_id);
+                    const status = cowStatus(o.cow_id);
+                    const statusLabel =
+                      status === "dry"
+                        ? t("pred.status_dry", "DRY")
+                        : status === "sick"
+                        ? t("pred.status_sick", "SICK")
+                        : status === "deceased"
+                        ? t("pred.status_deceased", "DECEASED")
+                        : status === "sold"
+                        ? t("pred.status_sold", "SOLD")
+                        : status.toUpperCase();
+                    const statusTag = status !== "active" ? ` (${statusLabel})` : "";
                     const yieldText =
                       o.milk_produced_liters != null
-                        ? `${Number(o.milk_produced_liters).toFixed(1)} L`
-                        : "No yield logged";
+                        ? `${Number(o.milk_produced_liters).toFixed(1)} ${t("common.l_unit", "L")}`
+                        : t("pred.no_yield_logged", "No yield logged");
                     return (
                       <option
                         key={o.id}
                         value={o.id}
                         className="dark:bg-[#1B1D20] dark:text-[#F4F4F5]"
                       >
-                        {o.observation_date} • {cow} • Current Yield: {yieldText}
+                        {o.observation_date} • {translateCowName(cow, language)}{statusTag} • {t("pred.current_yield_label", "Current Yield")}: {yieldText}
                       </option>
                     );
                   })}
@@ -349,22 +369,41 @@ export default function PredictionPage() {
             <div className="md:w-auto shrink-0">
               <button
                 type="button"
-                disabled={!selected || mutation.isPending}
+                disabled={!selected || mutation.isPending || isSelectedNonMilking}
                 onClick={() => selected && generate(selected)}
                 className="w-full md:w-auto h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 px-5 text-xs sm:text-sm font-bold text-white shadow-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>
-                  {mutation.isPending ? "Generating..." : "Generate Prediction"}
+                  {mutation.isPending ? t("pred.generating", "Generating...") : t("pred.generate", "Generate Prediction")}
                 </span>
               </button>
             </div>
           </div>
+
+          {selected && isSelectedNonMilking && (
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200 dark:border-[#27272A] bg-slate-50 dark:bg-[#1B1D20] px-3.5 py-2.5 text-xs text-slate-700 dark:text-[#D4D4D8]">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-slate-500 dark:text-[#A1A1AA]" />
+              <span>
+                <strong>{translateCowName(selectedCowName, language)}</strong> {t("pred.non_milking_notice", "is currently marked as")}{" "}
+                <strong>
+                  {selectedCowStatus === "dry"
+                    ? t("pred.status_dry", "DRY")
+                    : selectedCowStatus === "deceased"
+                    ? t("pred.status_deceased", "DECEASED")
+                    : t("pred.status_sold", "SOLD")}
+                </strong>
+                {selectedCowStatus === "dry" ? ` ${t("pred.not_in_milk", "(not in milk production)")}` : ""}.{" "}
+                {t("pred.milking_only", "Milk yield predictions apply only to milking cows.")}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* 3. MAIN PREDICTION HERO SECTION */}
         {latest ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             {/* LEFT SIDE — MAIN PREDICTION HERO CARD (lg:col-span-7) */}
             <div className="lg:col-span-7 rounded-2xl border border-slate-200/90 dark:border-[#27272A] bg-gradient-to-br from-white via-slate-50/40 to-emerald-50/30 dark:from-[#151719] dark:via-[#1B1D20] dark:to-[#151719] p-6 sm:p-7 shadow-xs flex flex-col justify-between relative overflow-hidden">
               {/* Subtle decorative glow */}
@@ -373,10 +412,10 @@ export default function PredictionPage() {
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-[#A1A1AA]">
-                    PREDICTED MILK YIELD
+                    {t("pred.predicted_yield", "PREDICTED MILK YIELD")}
                   </span>
                   <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 px-2.5 py-0.5 rounded-full">
-                    AI Target
+                    {t("pred.ai_target", "AI Target")}
                   </span>
                 </div>
 
@@ -386,10 +425,10 @@ export default function PredictionPage() {
                     {latest.predicted_milk_yield.toFixed(2)}
                   </span>
                   <span className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
-                    L
+                    {t("common.l_unit", "L")}
                   </span>
                   <span className="text-sm sm:text-base font-semibold text-slate-400 dark:text-[#A1A1AA]">
-                    /day
+                    {t("common.per_day", "/day")}
                   </span>
                 </div>
               </div>
@@ -403,18 +442,17 @@ export default function PredictionPage() {
                   </span>
                   <span>
                     {confidenceScore >= 85
-                      ? "High Confidence"
+                      ? t("pred.high_conf", "High Confidence")
                       : confidenceScore >= 70
-                      ? "Good Confidence"
-                      : "Estimated Confidence"}{" "}
+                      ? t("pred.good_conf", "Good Confidence")
+                      : t("pred.est_conf", "Estimated Confidence")}{" "}
                     — {confidenceScore}%
                   </span>
                 </div>
 
                 {yieldVariance != null && (
                   <span className="text-xs text-slate-500 dark:text-[#A1A1AA] font-medium">
-                    vs Observed (
-                    {Number(latestObsYield).toFixed(1)} L):{" "}
+                    {t("pred.vs_observed", "vs Observed ({val} L):", { val: Number(latestObsYield).toFixed(1) })}{" "}
                     <strong
                       className={
                         yieldVariance >= 0
@@ -425,7 +463,7 @@ export default function PredictionPage() {
                       {yieldVariance >= 0
                         ? `+${yieldVariance.toFixed(2)}`
                         : yieldVariance.toFixed(2)}{" "}
-                      L
+                      {t("common.l_unit", "L")}
                     </strong>
                   </span>
                 )}
@@ -436,13 +474,13 @@ export default function PredictionPage() {
             <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 dark:border-[#27272A] bg-white dark:bg-[#151719] p-6 sm:p-7 shadow-xs flex flex-col justify-between">
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-[#F4F4F5] border-b border-slate-100 dark:border-[#27272A] pb-3 mb-4">
-                  Prediction Details
+                  {t("pred.details_title", "Prediction Details")}
                 </h2>
 
                 <div className="space-y-3.5 text-xs sm:text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-[#A1A1AA] font-medium">
-                      Confidence
+                      {t("pred.confidence", "Confidence")}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-[#F4F4F5]">
                       {confidenceScore}%
@@ -450,35 +488,35 @@ export default function PredictionPage() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-[#A1A1AA] font-medium">
-                      Prediction Range
+                      {t("cow_detail.est_range", "Prediction Range")}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-[#F4F4F5]">
                       {hasRange
                         ? `${latest.confidence_lower!.toFixed(
                             2
-                          )} – ${latest.confidence_upper!.toFixed(2)} L/day`
-                        : "17.17 – 23.12 L/day"}
+                          )} – ${latest.confidence_upper!.toFixed(2)} ${t("common.l_per_day", "L/day")}`
+                        : `17.17 – 23.12 ${t("common.l_per_day", "L/day")}`}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-[#A1A1AA] font-medium">
-                      Subject Cow
+                      {t("alert.subject_cow", "Subject Cow")}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-[#F4F4F5]">
-                      {latestCowName || "Nandini"}
+                      {translateCowName(latestCowName || "Nandini", language)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-[#A1A1AA] font-medium">
-                      Observation Date
+                      {t("alert.obs_date", "Observation Date")}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-[#F4F4F5]">
-                      {formatDate(latestObsDate)}
+                      {formatLocalizedDate(latestObsDate, language)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 dark:text-[#A1A1AA] font-medium">
-                      Model Engine
+                      {t("pred.model_engine", "Model Engine")}
                     </span>
                     <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1B1D20] text-slate-700 dark:text-[#A1A1AA] border border-slate-200/60 dark:border-[#27272A]">
                       {latest.model_version || "best_milk_model.pkl"}
@@ -488,17 +526,18 @@ export default function PredictionPage() {
               </div>
 
               <div className="pt-4 mt-4 border-t border-slate-100 dark:border-[#27272A] flex items-center justify-between text-[11px] text-slate-400 dark:text-[#A1A1AA]">
-                <span>Status: Active Inference</span>
+                <span>{t("pred.active_inference", "Status: Active Inference")}</span>
                 <span>
                   {latest.prediction_timestamp
                     ? new Date(latest.prediction_timestamp).toLocaleTimeString(
-                        [],
+                        "en-GB",
                         { hour: "2-digit", minute: "2-digit" }
                       )
-                    : "Live"}
+                    : t("pred.live", "Live")}
                 </span>
               </div>
             </div>
+          </div>
           </div>
         ) : (
           /* Empty / Initial State */
@@ -507,14 +546,10 @@ export default function PredictionPage() {
               <Sparkles className="h-6 w-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900 dark:text-[#F4F4F5]">
-              No Prediction Generated Yet
+              {t("pred.empty_title", "No Prediction Generated Yet")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-[#A1A1AA] max-w-md mx-auto mt-1">
-              Select an observation from the dropdown above and click{" "}
-              <strong className="text-slate-800 dark:text-slate-200">
-                Generate Prediction
-              </strong>{" "}
-              to forecast milk yield and see AI-driven attribution insights.
+              {t("pred.empty_desc", "Select an observation from the dropdown above and click Generate Prediction to forecast milk yield and see AI-driven attribution insights.")}
             </p>
           </div>
         )}
@@ -525,10 +560,10 @@ export default function PredictionPage() {
             {/* 1. SECTION HEADER */}
             <div className="border-b border-slate-100 dark:border-[#27272A] pb-3">
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-[#F4F4F5] flex items-center gap-2">
-                <span>🧠</span> Why This Prediction?
+                <span>🧠</span> {t("pred.why_prediction", "Why This Prediction?")}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-[#A1A1AA] mt-0.5">
-                Understand which factors influenced today's predicted milk yield.
+                {t("pred.why_sub", "Understand which factors influenced today's predicted milk yield.")}
               </p>
             </div>
 
@@ -537,7 +572,7 @@ export default function PredictionPage() {
               <span className="text-base shrink-0 mt-0.5 sm:mt-0">🧠</span>
               <div className="text-xs sm:text-sm text-slate-700 dark:text-[#F4F4F5]/90 leading-snug">
                 <span className="font-bold text-slate-900 dark:text-[#F4F4F5] mr-1.5">
-                  AI Insight
+                  {t("pred.ai_insight", "AI Insight")}
                 </span>
                 {aiInsightMessage}
               </div>
@@ -549,7 +584,7 @@ export default function PredictionPage() {
               <div className="space-y-4 lg:pr-4">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-[#34D399] uppercase tracking-wider">
                   <ArrowUp className="h-3.5 w-3.5" />
-                  <span>Increasing Predicted Yield</span>
+                  <span>{t("pred.inc_yield", "Increasing Predicted Yield")}</span>
                 </div>
 
                 <div className="space-y-3.5">
@@ -565,7 +600,7 @@ export default function PredictionPage() {
                             {item.name}
                           </span>
                           <span className="font-bold text-emerald-600 dark:text-[#34D399]">
-                            +{item.shap.toFixed(2)} L
+                            +{item.shap.toFixed(2)} {t("common.l_unit", "L")}
                           </span>
                         </div>
                         {item.value && (
@@ -589,7 +624,7 @@ export default function PredictionPage() {
               <div className="space-y-4 lg:pl-4 lg:border-l lg:border-slate-100 lg:dark:border-[#27272A]">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-rose-500 dark:text-[#FB7185] uppercase tracking-wider">
                   <ArrowDown className="h-3.5 w-3.5" />
-                  <span>Reducing Predicted Yield</span>
+                  <span>{t("pred.dec_yield", "Reducing Predicted Yield")}</span>
                 </div>
 
                 <div className="space-y-3.5">
@@ -605,7 +640,7 @@ export default function PredictionPage() {
                             {item.name}
                           </span>
                           <span className="font-bold text-rose-500 dark:text-[#FB7185]">
-                            -{Math.abs(item.shap).toFixed(2)} L
+                            -{Math.abs(item.shap).toFixed(2)} {t("common.l_unit", "L")}
                           </span>
                         </div>
                         {item.value && (
@@ -629,13 +664,13 @@ export default function PredictionPage() {
             {/* 4. FOOTER (Subtle divider with CTA) */}
             <div className="border-t border-slate-100 dark:border-[#27272A] pt-3.5 mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
               <span className="text-xs text-slate-400 dark:text-[#A1A1AA]">
-                TreeSHAP analysis based on biometric and weather data.
+                {t("pred.shap_footer", "TreeSHAP analysis based on biometric and weather data.")}
               </span>
               <Link
                 to={`/explainability?predictionId=${latest.id}`}
                 className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-emerald-600 dark:text-[#34D399] hover:text-emerald-700 dark:hover:text-emerald-300 transition group cursor-pointer"
               >
-                <span>View Detailed SHAP Explanation</span>
+                <span>{t("pred.view_detailed_shap", "View Detailed SHAP Explanation")}</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </div>

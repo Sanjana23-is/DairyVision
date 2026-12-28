@@ -8,15 +8,17 @@ import {
 } from "@/services/prediction";
 import { fetchCows, Cow } from "@/services/cow";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
+import { translateCowName } from "@/utils/localize";
 import DeletePredictionDialog from "@/components/predictions/DeletePredictionDialog";
 import PredictionHistoryTable from "@/components/predictions/PredictionHistoryTable";
 import PredictionDetailsModal from "@/components/predictions/PredictionDetailsModal";
-
 import { fetchObservations } from "@/services/observation";
 
 export default function PredictionHistoryPage() {
   const qc = useQueryClient();
   const { currentFarmId } = useAuth();
+  const { t, language } = useLanguage();
   const [detailsPrediction, setDetailsPrediction] =
     useState<MilkPrediction | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MilkPrediction | null>(null);
@@ -50,11 +52,16 @@ export default function PredictionHistoryPage() {
 
   const cowNameById = useMemo(() => {
     const map = new Map<string, string>();
-    cows.forEach((cow) => map.set(cow.id, cow.name || cow.tag_id || "Unknown cow"));
+    cows.forEach((cow) =>
+      map.set(
+        cow.id,
+        cow.name || cow.tag_id
+          ? translateCowName(cow.name || cow.tag_id, language)
+          : t("common.unknown_cow", "Unknown cow"),
+      ),
+    );
     return map;
-  }, [cows]);
-
-
+  }, [cows, t, language]);
 
   const obsDateById = useMemo(() => {
     const map = new Map<string, string>();
@@ -72,14 +79,14 @@ export default function PredictionHistoryPage() {
       qc.invalidateQueries({ queryKey: ["predictions", currentFarmId] });
       setToast({
         type: "success",
-        message: "Prediction deleted successfully.",
+        message: t("pred_hist.deleted", "Prediction deleted successfully."),
       });
       setDeleteTarget(null);
     },
     onError: (err) => {
       setToast({
         type: "error",
-        message: err?.message || "Unable to delete prediction.",
+        message: err?.message || t("pred_hist.err_delete", "Unable to delete prediction."),
       });
     },
   });
@@ -104,7 +111,9 @@ export default function PredictionHistoryPage() {
   return (
     <DashboardLayout>
       <div className="mx-auto max-w-6xl space-y-6">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F5]">Prediction History</h2>
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F5]">
+          {t("pred_hist.title", "Prediction History")}
+        </h2>
 
         {toast ? (
           <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-4 shadow-sm">
@@ -118,7 +127,7 @@ export default function PredictionHistoryPage() {
               onClick={handleCloseToast}
               className="mt-3 text-xs text-slate-500 dark:text-[#A1A1AA] underline"
             >
-              Dismiss
+              {t("risk.dismiss", "Dismiss")}
             </button>
           </div>
         ) : null}
@@ -126,11 +135,11 @@ export default function PredictionHistoryPage() {
         <div>
           {isLoading ? (
             <div className="rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-6 text-slate-500 dark:text-[#A1A1AA] shadow-sm">
-              Loading predictions...
+              {t("pred_hist.loading", "Loading predictions...")}
             </div>
           ) : isError ? (
             <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-6 text-rose-700 dark:text-rose-300">
-              Error loading predictions. {(error as any)?.message}
+              {t("pred_hist.err_load", "Error loading predictions.")} {(error as any)?.message}
             </div>
           ) : (
             <PredictionHistoryTable
@@ -153,7 +162,6 @@ export default function PredictionHistoryPage() {
           onClose={() => setDetailsPrediction(null)}
         />
       ) : null}
-
 
       {deleteTarget ? (
         <DeletePredictionDialog

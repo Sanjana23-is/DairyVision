@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { useLanguage } from "@/context/LanguageContext";
+
 export default function DeleteObservationDialog({
   observation,
   cowName,
@@ -17,15 +20,24 @@ export default function DeleteObservationDialog({
   onDelete: (id: string) => void;
   loading?: boolean;
 }) {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6">
+  const { t } = useLanguage();
+  if (!open || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 sm:p-6">
       <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
-        <h3 className="text-lg font-semibold">Delete Observation</h3>
+        <h3 className="text-lg font-semibold">
+          {t("obs_form.delete_title", "Delete Observation")}
+        </h3>
         <p className="mt-3 text-sm text-slate-600">
-          Are you sure you want to delete the observation for{" "}
-          <strong>{cowName ?? observation.cow_id}</strong> on{" "}
-          <strong>{observation.observation_date}</strong>?
+          {t(
+            "obs_form.delete_confirm",
+            "Are you sure you want to delete the observation for {cow} on {date}?",
+            {
+              cow: cowName ?? observation.cow_id,
+              date: observation.observation_date,
+            },
+          )}
         </p>
         <div className="mt-6 flex justify-end gap-3">
           <button
@@ -34,7 +46,7 @@ export default function DeleteObservationDialog({
             className="h-11 rounded-2xl border px-4 text-sm"
             disabled={loading}
           >
-            Cancel
+            {t("action.cancel", "Cancel")}
           </button>
           <button
             type="button"
@@ -42,10 +54,11 @@ export default function DeleteObservationDialog({
             className="h-11 rounded-2xl bg-rose-600 px-4 text-sm text-white"
             disabled={loading}
           >
-            {loading ? "Deleting…" : "Delete"}
+            {loading ? t("action.deleting", "Deleting…") : t("action.delete", "Delete")}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

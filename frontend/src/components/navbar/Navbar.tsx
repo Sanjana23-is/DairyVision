@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, ChevronDown, Check, Plus, LogOut, UserCheck, Globe, Moon, Sun, Monitor } from "lucide-react";
+import { User, ChevronDown, Check, Plus, Pencil, LogOut, UserCheck, Globe, Moon, Sun, Monitor } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { LANGUAGE_OPTIONS } from "@/i18n/translations";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchFarms, Farm, createFarm } from "@/services/farm";
+import { fetchFarms, Farm, createFarm, updateFarm, CreateFarmPayload } from "@/services/farm";
 import AddFarmDialog from "@/components/farms/AddFarmDialog";
+import EditFarmDialog from "@/components/farms/EditFarmDialog";
 import { NotificationDropdown } from "@/components/navbar/NotificationDropdown";
 
 export default function Navbar() {
@@ -18,6 +19,7 @@ export default function Navbar() {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLangOpen, setIsLangOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [editingFarm, setEditingFarm] = useState<Farm | null>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -50,6 +52,20 @@ export default function Navbar() {
       navigate("/dashboard");
     },
   });
+
+  const updateMut = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Partial<CreateFarmPayload> }) =>
+      updateFarm(id, payload),
+    onSuccess: (updatedFarm: Farm) => {
+      queryClient.invalidateQueries({ queryKey: ["farms"] });
+      if (updatedFarm.id === currentFarmId) {
+        setCurrentFarm(updatedFarm.id, updatedFarm.name ?? null);
+      }
+      setEditingFarm(null);
+    },
+  });
+
+  const activeFarm = farms.find((f: Farm) => f.id === currentFarmId) || null;
 
   const handleSelectFarm = (farm: Farm) => {
     setCurrentFarm(farm.id, farm.name ?? null);
@@ -102,12 +118,12 @@ export default function Navbar() {
               />
               <div className="absolute left-0 top-11 z-50 w-64 rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] py-2 shadow-xl ring-1 ring-black/20 text-xs">
                 <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-[#71717A]">
-                  Switch Farm Workspace
+                  {t("nav.switch_farm", "Switch Farm Workspace")}
                 </div>
 
                 <div className="mt-1 space-y-0.5 max-h-56 overflow-y-auto">
                   {farms.length === 0 ? (
-                    <div className="px-3 py-2 text-slate-500 dark:text-[#71717A] italic">No farms found</div>
+                    <div className="px-3 py-2 text-slate-500 dark:text-[#71717A] italic">{t("nav.no_farms", "No farms found")}</div>
                   ) : (
                     farms.map((f: Farm) => {
                       const isSelected = f.id === currentFarmId;
@@ -128,7 +144,20 @@ export default function Navbar() {
                   )}
                 </div>
 
-                <div className="mt-1 border-t border-slate-100 dark:border-[#27272A] pt-1.5 px-1">
+                <div className="mt-1 border-t border-slate-100 dark:border-[#27272A] pt-1.5 px-1 space-y-0.5">
+                  {activeFarm && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsFarmOpen(false);
+                        setEditingFarm(activeFarm);
+                      }}
+                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left font-semibold text-slate-700 dark:text-[#F4F4F5] hover:bg-slate-100 dark:hover:bg-[#1B1D20] transition"
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-slate-500 dark:text-[#A1A1AA]" />
+                      <span>{t("farm.edit_action", "Edit Farm Details")}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -138,7 +167,7 @@ export default function Navbar() {
                     className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/[0.08] transition"
                   >
                     <Plus className="h-4 w-4" />
-                    <span>Create New Farm</span>
+                    <span>{t("farm.create_action", "Create New Farm")}</span>
                   </button>
                 </div>
               </div>
@@ -159,7 +188,7 @@ export default function Navbar() {
               setIsLangOpen(!isLangOpen);
             }}
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-[#F4F4F5] hover:border-emerald-300 dark:hover:border-emerald-500 hover:bg-slate-50 dark:hover:bg-[#1B1D20] transition shadow-2xs"
-            title="Switch Language"
+            title={t("common.switch_language", "Switch Language")}
           >
             <Globe className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>{activeLangOption.code.toUpperCase()}</span>
@@ -171,7 +200,7 @@ export default function Navbar() {
               <div className="fixed inset-0 z-40" onClick={() => setIsLangOpen(false)} />
               <div className="absolute right-0 top-11 z-50 w-44 rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-1.5 shadow-xl text-xs space-y-0.5 select-none ring-1 ring-black/20">
                 <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-[#71717A]">
-                  Select Language
+                  {t("nav.select_language", "Select Language")}
                 </div>
                 {LANGUAGE_OPTIONS.map((opt) => (
                   <button
@@ -217,7 +246,7 @@ export default function Navbar() {
             className="group flex items-center gap-2.5 rounded-full p-1 transition-all duration-150 hover:bg-slate-100 dark:hover:bg-[#151719] focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
           >
             <div className="hidden sm:block text-xs font-bold text-slate-800 dark:text-[#F4F4F5] group-hover:text-emerald-800 dark:group-hover:text-emerald-400 transition-colors pl-1">
-              {user?.full_name || user?.email || "Farm Manager"}
+              {user?.full_name || user?.email || t("profile.farm_manager", "Farm Manager")}
             </div>
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-extrabold text-xs transition-all duration-150 group-hover:scale-105 group-hover:border-emerald-400 group-hover:bg-emerald-500/20">
               {initialLetter || <User className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />}
@@ -245,7 +274,7 @@ export default function Navbar() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="font-bold text-slate-900 dark:text-[#F4F4F5] truncate">
-                      {user?.full_name || "Farm Manager"}
+                      {user?.full_name || t("profile.farm_manager", "Farm Manager")}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-[#A1A1AA] truncate font-medium mt-0.5">
                       {user?.email || "user@farm.com"}
@@ -341,6 +370,19 @@ export default function Navbar() {
         loading={createMut.status === "pending"}
         error={createMut.error ? ((createMut.error as any)?.response?.data?.detail || createMut.error.message) : undefined}
         onCreate={(payload) => createMut.mutate(payload)}
+      />
+
+      {/* Farm Edit Modal */}
+      <EditFarmDialog
+        open={!!editingFarm}
+        farm={editingFarm}
+        onClose={() => {
+          updateMut.reset();
+          setEditingFarm(null);
+        }}
+        loading={updateMut.status === "pending"}
+        error={updateMut.error ? ((updateMut.error as any)?.response?.data?.detail || updateMut.error.message) : undefined}
+        onSave={(id, payload) => updateMut.mutate({ id, payload })}
       />
     </div>
   );

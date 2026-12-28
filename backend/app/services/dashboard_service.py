@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta, timezone
+from types import SimpleNamespace
 from typing import List
 
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session, aliased, joinedload
+
+from app.core.i18n import get_user_language, localize_recommendation_dict
 
 from app.models import (
     Cow,
@@ -144,6 +147,25 @@ class DashboardService:
             .limit(10)
             .all()
         )
+        lang = get_user_language(self.db, user_id)
+        if lang != "en":
+            recent_recommendations = [
+                SimpleNamespace(
+                    **localize_recommendation_dict(
+                        {
+                            "id": rec.id,
+                            "title": rec.title,
+                            "description": rec.description,
+                            "category": rec.category,
+                            "priority": rec.priority,
+                            "recommendation_type": rec.recommendation_type,
+                            "created_at": rec.created_at,
+                        },
+                        lang,
+                    )
+                )
+                for rec in recent_recommendations
+            ]
 
         recent_observations = (
             self.db.query(DailyObservation)

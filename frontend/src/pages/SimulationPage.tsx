@@ -29,10 +29,14 @@ import {
   Coins,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { translateBreed, translateCowName, translateHealthCondition } from "@/utils/localize";
 
 function FinancialImpactCard({ impact, isHerd = false, cowsCount = 0 }: { impact: FinancialImpact; isHerd?: boolean; cowsCount?: number }) {
+  const { t } = useLanguage();
   const isPositive = impact.decision_classification === "positive";
   const isNegative = impact.decision_classification === "negative";
+  const perDay = t("common.per_day", "/day");
+  const perMonth = t("common.per_month", "/month");
 
   return (
     <div className="rounded-3xl border border-emerald-100 dark:border-[#27272A] bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 dark:from-[#151719] dark:via-[#1B1D20] dark:to-[#151719] p-6 shadow-sm space-y-4">
@@ -44,10 +48,10 @@ function FinancialImpactCard({ impact, isHerd = false, cowsCount = 0 }: { impact
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-[#F4F4F5]">
-              {isHerd ? "Herd Estimated Financial Impact" : "Estimated Financial Impact"}
+              {isHerd ? t("sim.fin_title_herd", "Herd Estimated Financial Impact") : t("sim.fin_title_cow", "Estimated Financial Impact")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-[#A1A1AA]">
-              {isHerd ? `Aggregate economic return across ${cowsCount} active cows` : "Projected economic return based on yield & feed deltas"}
+              {isHerd ? t("sim.fin_sub_herd", "Aggregate economic return across {count} active cows", { count: cowsCount }) : t("sim.fin_sub_cow", "Projected economic return based on yield & feed deltas")}
             </p>
           </div>
         </div>
@@ -62,7 +66,7 @@ function FinancialImpactCard({ impact, isHerd = false, cowsCount = 0 }: { impact
                 : "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/40"
             }`}
           >
-            {isPositive ? "Positive Financial Impact" : isNegative ? "Negative Financial Impact" : "Near Break-Even"}
+            {isPositive ? t("sim.fin_positive", "Positive Financial Impact") : isNegative ? t("sim.fin_negative", "Negative Financial Impact") : t("sim.fin_neutral", "Near Break-Even")}
           </span>
           <span className="rounded-full bg-slate-100 dark:bg-[#1B1D20] px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-[#A1A1AA] border border-slate-200 dark:border-[#27272A]">
             {impact.currency}
@@ -74,19 +78,19 @@ function FinancialImpactCard({ impact, isHerd = false, cowsCount = 0 }: { impact
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={`rounded-2xl border p-4 ${impact.daily_net_benefit >= 0 ? "border-emerald-200 dark:border-emerald-900/50 bg-white dark:bg-[#151719]" : "border-rose-200 dark:border-rose-900/50 bg-white dark:bg-[#151719]"}`}>
           <span className="text-xs font-bold text-slate-500 dark:text-[#A1A1AA] uppercase tracking-wider block">
-            {isHerd ? "Herd Estimated Daily Net Impact" : "Estimated Daily Net Impact"}
+            {isHerd ? t("sim.fin_daily_herd", "Herd Estimated Daily Net Impact") : t("sim.fin_daily_cow", "Estimated Daily Net Impact")}
           </span>
           <span className={`text-2xl font-black mt-1 block ${impact.daily_net_benefit >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-            {impact.daily_net_benefit >= 0 ? "+" : ""}₹{impact.daily_net_benefit.toFixed(2)}/day
+            {impact.daily_net_benefit >= 0 ? "+" : ""}₹{impact.daily_net_benefit.toFixed(2)}{perDay}
           </span>
         </div>
 
         <div className={`rounded-2xl border p-4 ${impact.monthly_net_benefit >= 0 ? "border-emerald-200 dark:border-emerald-900/50 bg-white dark:bg-[#151719]" : "border-rose-200 dark:border-rose-900/50 bg-white dark:bg-[#151719]"}`}>
           <span className="text-xs font-bold text-slate-500 dark:text-[#A1A1AA] uppercase tracking-wider block">
-            {isHerd ? "Herd Estimated Monthly Net Impact (30d)" : "Estimated Monthly Net Impact (30d)"}
+            {isHerd ? t("sim.fin_monthly_herd", "Herd Estimated Monthly Net Impact (30d)") : t("sim.fin_monthly_cow", "Estimated Monthly Net Impact (30d)")}
           </span>
           <span className={`text-2xl font-black mt-1 block ${impact.monthly_net_benefit >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-            {impact.monthly_net_benefit >= 0 ? "+" : ""}₹{impact.monthly_net_benefit.toFixed(2)}/month
+            {impact.monthly_net_benefit >= 0 ? "+" : ""}₹{impact.monthly_net_benefit.toFixed(2)}{perMonth}
           </span>
         </div>
       </div>
@@ -94,28 +98,28 @@ function FinancialImpactCard({ impact, isHerd = false, cowsCount = 0 }: { impact
       {/* Financial Breakdown Table */}
       <div className="rounded-2xl border border-slate-100 dark:border-[#27272A] bg-white dark:bg-[#1B1D20] p-4 space-y-2 text-xs">
         <div className="flex items-center justify-between text-slate-700 dark:text-[#A1A1AA]">
-          <span>{isHerd ? "Herd Additional Milk Revenue" : "Additional Milk Revenue"} ({impact.delta_milk_liters >= 0 ? "+" : ""}{impact.delta_milk_liters} L @ ₹{impact.milk_price_per_liter}/L):</span>
+          <span>{isHerd ? t("sim.fin_milk_rev_herd", "Herd Additional Milk Revenue") : t("sim.fin_milk_rev_cow", "Additional Milk Revenue")} ({impact.delta_milk_liters >= 0 ? "+" : ""}{impact.delta_milk_liters} L @ ₹{impact.milk_price_per_liter}/L):</span>
           <span className={`font-bold ${impact.daily_revenue_change >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-            {impact.daily_revenue_change >= 0 ? "+" : ""}₹{impact.daily_revenue_change.toFixed(2)}/day
+            {impact.daily_revenue_change >= 0 ? "+" : ""}₹{impact.daily_revenue_change.toFixed(2)}{perDay}
           </span>
         </div>
         <div className="flex items-center justify-between text-slate-700 dark:text-[#A1A1AA]">
-          <span>{isHerd ? "Herd Additional Feed Cost" : "Additional Feed Cost"} ({impact.delta_feed_kg >= 0 ? "+" : ""}{impact.delta_feed_kg} kg @ ₹{impact.feed_cost_per_kg}/kg):</span>
+          <span>{isHerd ? t("sim.fin_feed_cost_herd", "Herd Additional Feed Cost") : t("sim.fin_feed_cost_cow", "Additional Feed Cost")} ({impact.delta_feed_kg >= 0 ? "+" : ""}{impact.delta_feed_kg} kg @ ₹{impact.feed_cost_per_kg}/kg):</span>
           <span className={`font-bold ${impact.daily_feed_cost_change <= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
-            {impact.daily_feed_cost_change > 0 ? "-" : ""}₹{Math.abs(impact.daily_feed_cost_change).toFixed(2)}/day
+            {impact.daily_feed_cost_change > 0 ? "-" : ""}₹{Math.abs(impact.daily_feed_cost_change).toFixed(2)}{perDay}
           </span>
         </div>
         <div className="flex items-center justify-between border-t border-slate-100 dark:border-[#27272A] pt-2 font-bold text-slate-900 dark:text-[#F4F4F5] text-sm">
-          <span>Net Estimated Benefit:</span>
+          <span>{t("sim.fin_net_benefit", "Net Estimated Benefit:")}</span>
           <span className={impact.daily_net_benefit >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}>
-            {impact.daily_net_benefit >= 0 ? "+" : ""}₹{impact.daily_net_benefit.toFixed(2)}/day
+            {impact.daily_net_benefit >= 0 ? "+" : ""}₹{impact.daily_net_benefit.toFixed(2)}{perDay}
           </span>
         </div>
 
         {/* Derived Metric: Revenue per ₹1 feed cost */}
         {impact.revenue_per_feed_cost_ratio != null && (
           <div className="border-t border-slate-100 dark:border-[#27272A] pt-2 flex items-center justify-between text-slate-600 dark:text-[#A1A1AA] font-semibold text-[11.5px]">
-            <span>Revenue generated per ₹1 of additional feed cost:</span>
+            <span>{t("sim.fin_roi_label", "Revenue generated per ₹1 of additional feed cost:")}</span>
             <span className="font-bold text-slate-900 dark:text-[#F4F4F5] bg-slate-100 dark:bg-[#151719] px-2 py-0.5 rounded">
               ₹{impact.revenue_per_feed_cost_ratio.toFixed(2)}
             </span>
@@ -128,7 +132,7 @@ function FinancialImpactCard({ impact, isHerd = false, cowsCount = 0 }: { impact
         <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-500/10 p-4 space-y-1.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-950 dark:text-emerald-300 flex items-center gap-1.5">
             <Coins className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-            Why This Impact?
+            {t("sim.fin_why", "Why This Impact?")}
           </h4>
           <p className="text-xs font-medium leading-relaxed text-emerald-950 dark:text-emerald-200">
             {impact.explanation_text}
@@ -138,11 +142,11 @@ function FinancialImpactCard({ impact, isHerd = false, cowsCount = 0 }: { impact
 
       {/* Transparent Assumptions Badge */}
       <div className="rounded-xl bg-slate-100/80 dark:bg-[#1B1D20] p-3 text-[11.5px] text-slate-600 dark:text-[#A1A1AA] flex items-center gap-2">
-        <span className="font-bold text-slate-700 dark:text-[#F4F4F5]">Transparency Note:</span>
+        <span className="font-bold text-slate-700 dark:text-[#F4F4F5]">{t("sim.fin_transparency", "Transparency Note:")}</span>
         {impact.using_default_assumptions ? (
-          <span>Using default assumptions — Milk: ₹{impact.milk_price_per_liter}/L, Feed: ₹{impact.feed_cost_per_kg}/kg. Configure farm settings for custom rates.</span>
+          <span>{t("sim.fin_default_rates", "Using default assumptions — Milk: ₹{milk}/L, Feed: ₹{feed}/kg. Configure farm settings for custom rates.", { milk: impact.milk_price_per_liter, feed: impact.feed_cost_per_kg })}</span>
         ) : (
-          <span>Based on configured economic rates — Milk: ₹{impact.milk_price_per_liter}/L, Feed: ₹{impact.feed_cost_per_kg}/kg.</span>
+          <span>{t("sim.fin_custom_rates", "Based on configured economic rates — Milk: ₹{milk}/L, Feed: ₹{feed}/kg.", { milk: impact.milk_price_per_liter, feed: impact.feed_cost_per_kg })}</span>
         )}
       </div>
     </div>
@@ -151,7 +155,7 @@ function FinancialImpactCard({ impact, isHerd = false, cowsCount = 0 }: { impact
 
 export default function SimulationPage() {
   const { currentFarmId } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const farmId = currentFarmId || localStorage.getItem("current_farm_id");
 
   // Mode Switcher state: 'cow' | 'herd'
@@ -334,7 +338,7 @@ export default function SimulationPage() {
           <div className="flex items-center gap-3 rounded-3xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-4 text-rose-950 dark:text-rose-200 shadow-sm">
             <ShieldAlert className="h-6 w-6 shrink-0 text-rose-600 dark:text-rose-400" />
             <div>
-              <h4 className="text-sm font-bold">Simulation Notice</h4>
+              <h4 className="text-sm font-bold">{t("sim.notice_title", "Simulation Notice")}</h4>
               <p className="text-xs text-rose-800 dark:text-rose-300">
                 {((mode === "cow" ? cowMutation.error : herdMutation.error) as any)?.response?.data?.detail ||
                   (mode === "cow" ? cowMutation.error : herdMutation.error)?.message}
@@ -348,9 +352,9 @@ export default function SimulationPage() {
           <div className="flex items-center gap-3 rounded-3xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-4 text-amber-950 dark:text-amber-200 shadow-sm">
             <ShieldAlert className="h-6 w-6 shrink-0 text-amber-600 dark:text-amber-400" />
             <div>
-              <h4 className="text-sm font-bold">Extrapolation Boundary Notice</h4>
+              <h4 className="text-sm font-bold">{t("sim.extrap_title", "Extrapolation Boundary Notice")}</h4>
               <p className="text-xs text-amber-800 dark:text-amber-300">
-                Simulated parameters push beyond typical historical training bounds. Predictions and financial estimates reflect trends but carry higher uncertainty.
+                {t("sim.extrap_desc", "Simulated parameters push beyond typical historical training bounds. Predictions and financial estimates reflect trends but carry higher uncertainty.")}
               </p>
             </div>
           </div>
@@ -401,7 +405,7 @@ export default function SimulationPage() {
               <p className="text-xs text-slate-500 dark:text-[#A1A1AA] mt-0.5">
                 {mode === "cow"
                   ? t("sim.scenario_panel_desc", "Select an individual cow and adjust scenario parameters.")
-                  : "Adjust environmental and feeding sliders for herd simulation."}
+                  : t("sim.herd_panel_desc", "Adjust environmental and feeding sliders for herd simulation.")}
               </p>
             </div>
 
@@ -418,11 +422,11 @@ export default function SimulationPage() {
                   className="w-full rounded-2xl border border-slate-200 dark:border-[#27272A] bg-slate-50 dark:bg-[#1B1D20] px-4 py-2.5 text-sm font-bold text-slate-900 dark:text-[#F4F4F5] focus:border-emerald-500 focus:bg-white dark:focus:bg-[#1B1D20] focus:outline-none"
                 >
                   {cows.length === 0 ? (
-                    <option value="">No cows available</option>
+                    <option value="">{t("sim.no_cows", "No cows available")}</option>
                   ) : (
                     cows.map((c) => (
                       <option key={c.id} value={c.id} className="dark:bg-[#1B1D20]">
-                        🐄 {c.name || `Cow ${c.tag_id}`} (Tag: {c.tag || c.tag_id || "N/A"})
+                        🐄 {c.name ? translateCowName(c.name, language) : `${translateCowName("Cow", language)} ${c.tag_id}`} ({t("cows.tag_prefix", "Tag: {tag}", { tag: c.tag || c.tag_id || t("common.na", "N/A") })})
                       </option>
                     ))
                   )}
@@ -482,7 +486,7 @@ export default function SimulationPage() {
                   {t("sim.feed_ration", "Daily Feed Ration (kg/cow)")}
                 </label>
                 <span className="text-xs font-black text-slate-900 dark:text-[#F4F4F5] bg-slate-100 dark:bg-[#1B1D20] px-2 py-0.5 rounded-lg border border-transparent dark:border-[#27272A]">
-                  {feed} kg
+                  {feed} {t("common.kg_unit", "kg")}
                 </span>
               </div>
               <input
@@ -537,7 +541,7 @@ export default function SimulationPage() {
                 <div className="grid grid-cols-2 gap-3 pt-1 animate-in fade-in">
                   <div>
                     <label className="text-[11px] font-bold text-slate-600 dark:text-[#A1A1AA] block mb-1">
-                      Milk Price (₹/L)
+                      {t("sim.milk_price", "Milk Price (₹/L)")}
                     </label>
                     <input
                       type="number"
@@ -548,7 +552,7 @@ export default function SimulationPage() {
                   </div>
                   <div>
                     <label className="text-[11px] font-bold text-slate-600 dark:text-[#A1A1AA] block mb-1">
-                      Feed Cost (₹/kg)
+                      {t("sim.feed_cost", "Feed Cost (₹/kg)")}
                     </label>
                     <input
                       type="number"
@@ -596,14 +600,14 @@ export default function SimulationPage() {
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#27272A] pb-4">
                     <div>
                       <h3 className="text-lg font-black text-slate-900 dark:text-[#F4F4F5] flex items-center gap-2">
-                        🐄 {cowResult.cow_name}
+                        🐄 {translateCowName(cowResult.cow_name, language)}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-[#A1A1AA] mt-0.5">
-                        Tag: {cowResult.tag_id} {cowResult.breed_name ? `• Breed: ${cowResult.breed_name}` : ""}
+                        {t("cows.tag_prefix", "Tag: {tag}", { tag: cowResult.tag_id })} {cowResult.breed_name ? `• ${t("cow_dialog.breed", "Breed")}: ${translateBreed(cowResult.breed_name, language)}` : ""}
                       </p>
                     </div>
                     <span className="rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/20">
-                      Single Cow Scenario
+                      {t("sim.single_cow_badge", "Single Cow Scenario")}
                     </span>
                   </div>
 
@@ -617,11 +621,11 @@ export default function SimulationPage() {
                       }`}
                     >
                       <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[#A1A1AA]">
-                        Predicted Milk Yield
+                        {t("sim.predicted_milk", "Predicted Milk Yield")}
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
                         <span className="text-3xl font-black text-slate-950 dark:text-[#F4F4F5]">
-                          {cowResult.simulated_milk_yield_l.toFixed(1)} L/day
+                          {cowResult.simulated_milk_yield_l.toFixed(1)} {t("common.l_per_day", "L/day")}
                         </span>
                         <span
                           className={`text-xs font-black flex items-center ${
@@ -634,28 +638,28 @@ export default function SimulationPage() {
                             <TrendingDown className="h-3.5 w-3.5 mr-0.5" />
                           )}
                           {cowResult.delta_milk_yield_l >= 0 ? "+" : ""}
-                          {cowResult.delta_milk_yield_l.toFixed(1)} L ({cowResult.percent_change.toFixed(1)}%)
+                          {cowResult.delta_milk_yield_l.toFixed(1)} {t("common.l_unit", "L")} ({cowResult.percent_change.toFixed(1)}%)
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-slate-500 dark:text-[#A1A1AA]">
-                        Baseline Yield: {cowResult.baseline_milk_yield_l.toFixed(1)} L/day
+                        {t("sim.baseline_yield", "Baseline Yield: {val} L/day", { val: cowResult.baseline_milk_yield_l.toFixed(1) })}
                       </p>
                     </div>
 
                     <div className="rounded-2xl border border-sky-100 dark:border-[#27272A] bg-gradient-to-br from-sky-50 to-white dark:from-[#1B1D20] dark:to-[#151719] p-4">
                       <div className="text-xs font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
-                        Digital Twin Vitality Score
+                        {t("sim.vitality_score", "Digital Twin Vitality Score")}
                       </div>
                       <div className="mt-2 flex items-baseline gap-2">
                         <span className="text-3xl font-black text-sky-950 dark:text-sky-200">
                           {cowResult.simulated_vitality_score.toFixed(0)}%
                         </span>
                         <span className="text-xs font-semibold text-sky-700 dark:text-sky-400">
-                          Baseline: {cowResult.baseline_vitality_score.toFixed(0)}%
+                          {t("sim.baseline_score", "Baseline: {val}%", { val: cowResult.baseline_vitality_score.toFixed(0) })}
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-sky-700 dark:text-sky-400">
-                        Health Status: {cowResult.simulated_health_status}
+                        {t("sim.health_status_line", "Health Status: {status}", { status: translateHealthCondition(cowResult.simulated_health_status, language) })}
                       </p>
                     </div>
                   </div>
@@ -664,15 +668,15 @@ export default function SimulationPage() {
                   <div className="rounded-2xl border border-slate-100 dark:border-[#27272A] bg-slate-50 dark:bg-[#1B1D20] p-4 space-y-3">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1AA] flex items-center gap-1.5">
                       <Activity className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      Thermal Stress & Risk Shift
+                      {t("sim.thermal_shift", "Thermal Stress & Risk Shift")}
                     </h4>
                     <div className="grid grid-cols-2 gap-4 text-xs">
                       <div>
-                        <span className="text-slate-500 dark:text-[#A1A1AA] block">Baseline THI</span>
+                        <span className="text-slate-500 dark:text-[#A1A1AA] block">{t("sim.baseline_thi", "Baseline THI")}</span>
                         <strong className="text-sm font-bold text-slate-800 dark:text-[#F4F4F5]">{cowResult.baseline_thi}</strong>
                       </div>
                       <div>
-                        <span className="text-slate-500 dark:text-[#A1A1AA] block">Simulated THI</span>
+                        <span className="text-slate-500 dark:text-[#A1A1AA] block">{t("sim.simulated_thi", "Simulated THI")}</span>
                         <strong className="text-sm font-bold text-slate-900 dark:text-[#F4F4F5]">{cowResult.simulated_thi}</strong>
                       </div>
                     </div>
@@ -682,7 +686,7 @@ export default function SimulationPage() {
                   <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-500/10 p-4 space-y-2">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
                       <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      Why This Result Changed:
+                      {t("sim.why_changed", "Why This Result Changed:")}
                     </h4>
                     <p className="text-xs font-medium leading-relaxed text-emerald-950 dark:text-emerald-200">
                       {cowResult.explanation_summary}
@@ -700,7 +704,7 @@ export default function SimulationPage() {
                   <div className="rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-5 shadow-sm space-y-3">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1AA] flex items-center gap-1.5">
                       <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      Cow Scenario AI Advice
+                      {t("sim.cow_ai_advice", "Cow Scenario AI Advice")}
                     </h4>
                     <div className="space-y-2">
                       {cowResult.recommendations.map((rec, idx) => (
@@ -728,11 +732,11 @@ export default function SimulationPage() {
                     }`}
                   >
                     <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[#A1A1AA]">
-                      Herd Milk Production Impact
+                      {t("sim.herd_milk_impact", "Herd Milk Production Impact")}
                     </div>
                     <div className="mt-3 flex items-baseline gap-2">
                       <span className="text-3xl font-black text-slate-950 dark:text-[#F4F4F5]">
-                        {herdResult.simulated_total_yield_l.toFixed(1)} L
+                        {herdResult.simulated_total_yield_l.toFixed(1)} {t("common.l_unit", "L")}
                       </span>
                       <span
                         className={`text-sm font-bold flex items-center ${
@@ -745,28 +749,28 @@ export default function SimulationPage() {
                           <TrendingDown className="h-4 w-4 mr-0.5" />
                         )}
                         {(herdResult.total_delta_l || 0) >= 0 ? "+" : ""}
-                        {herdResult.total_delta_l.toFixed(1)} L ({herdResult.total_percent_change.toFixed(1)}%)
+                        {herdResult.total_delta_l.toFixed(1)} {t("common.l_unit", "L")} ({herdResult.total_percent_change.toFixed(1)}%)
                       </span>
                     </div>
                     <p className="mt-1.5 text-xs text-slate-500 dark:text-[#A1A1AA]">
-                      Baseline Herd Yield: {herdResult.baseline_total_yield_l.toFixed(1)} L/day ({herdResult.total_cows_simulated} cows)
+                      {t("sim.baseline_herd_yield", "Baseline Herd Yield: {val} L/day ({count} cows)", { val: herdResult.baseline_total_yield_l.toFixed(1), count: herdResult.total_cows_simulated })}
                     </p>
                   </div>
 
                   <div className="rounded-3xl border border-sky-200 dark:border-[#27272A] bg-gradient-to-br from-sky-50 to-white dark:from-[#1B1D20] dark:to-[#151719] p-5 shadow-sm">
                     <div className="text-xs font-bold uppercase tracking-wider text-sky-900 dark:text-sky-300">
-                      Herd Scope Summary
+                      {t("sim.herd_scope", "Herd Scope Summary")}
                     </div>
                     <div className="mt-3 flex items-baseline gap-2">
                       <span className="text-3xl font-black text-sky-950 dark:text-sky-200">
-                        {herdResult.total_cows_simulated} Cows
+                        {herdResult.total_cows_simulated} {t("common.cows_lower", "cows")}
                       </span>
                       <span className="text-xs font-bold text-sky-800 dark:text-sky-300">
-                        Simulated Active Herd
+                        {t("sim.simulated_herd", "Simulated Active Herd")}
                       </span>
                     </div>
                     <p className="mt-1.5 text-xs text-sky-700 dark:text-sky-400">
-                      Farm-wide environmental & feed scenario
+                      {t("sim.herd_scope_sub", "Farm-wide environmental & feed scenario")}
                     </p>
                   </div>
                 </div>
@@ -780,30 +784,30 @@ export default function SimulationPage() {
                 <div className="rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-6 shadow-sm space-y-4">
                   <h4 className="text-sm font-bold text-slate-900 dark:text-[#F4F4F5] flex items-center gap-2">
                     <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    Individual Cow Scenario Breakdown
+                    {t("sim.cow_breakdown", "Individual Cow Scenario Breakdown")}
                   </h4>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-[#27272A] text-slate-500 dark:text-[#A1A1AA] font-bold uppercase tracking-wider">
-                          <th className="pb-3">Cow Name</th>
-                          <th className="pb-3">Baseline Yield</th>
-                          <th className="pb-3">Simulated Yield</th>
-                          <th className="pb-3">Delta (L)</th>
-                          <th className="pb-3">THI Shift</th>
-                          <th className="pb-3">Health Status</th>
+                          <th className="pb-3">{t("sim.col_cow_name", "Cow Name")}</th>
+                          <th className="pb-3">{t("sim.col_baseline", "Baseline Yield")}</th>
+                          <th className="pb-3">{t("sim.col_simulated", "Simulated Yield")}</th>
+                          <th className="pb-3">{t("sim.col_delta", "Delta (L)")}</th>
+                          <th className="pb-3">{t("sim.col_thi_shift", "THI Shift")}</th>
+                          <th className="pb-3">{t("sim.col_health", "Health Status")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-[#27272A]">
                         {herdResult.cow_comparisons.map((c) => (
                           <tr key={c.cow_id} className="hover:bg-slate-50/80 dark:hover:bg-[#1B1D20]/60 transition">
                             <td className="py-3 font-bold text-slate-900 dark:text-[#F4F4F5]">
-                              {c.cow_name} <span className="text-slate-400 dark:text-[#A1A1AA] font-normal">({c.tag_id})</span>
+                              {translateCowName(c.cow_name, language)} <span className="text-slate-400 dark:text-[#A1A1AA] font-normal">({c.tag_id})</span>
                             </td>
-                            <td className="py-3 text-slate-600 dark:text-[#A1A1AA] font-medium">{c.baseline_yield_l.toFixed(1)} L</td>
-                            <td className="py-3 font-bold text-slate-900 dark:text-[#F4F4F5]">{c.simulated_yield_l.toFixed(1)} L</td>
+                            <td className="py-3 text-slate-600 dark:text-[#A1A1AA] font-medium">{c.baseline_yield_l.toFixed(1)} {t("common.l_unit", "L")}</td>
+                            <td className="py-3 font-bold text-slate-900 dark:text-[#F4F4F5]">{c.simulated_yield_l.toFixed(1)} {t("common.l_unit", "L")}</td>
                             <td className={`py-3 font-bold ${c.delta_yield_l >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                              {c.delta_yield_l >= 0 ? "+" : ""}{c.delta_yield_l.toFixed(1)} L ({c.percent_change.toFixed(1)}%)
+                              {c.delta_yield_l >= 0 ? "+" : ""}{c.delta_yield_l.toFixed(1)} {t("common.l_unit", "L")} ({c.percent_change.toFixed(1)}%)
                             </td>
                             <td className="py-3 text-slate-600 dark:text-[#A1A1AA] font-medium">
                               {c.baseline_thi} → <span className="font-bold text-slate-900 dark:text-[#F4F4F5]">{c.simulated_thi}</span>
@@ -818,7 +822,7 @@ export default function SimulationPage() {
                                     : "bg-emerald-100 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
                                 }`}
                               >
-                                {c.simulated_health_status}
+                                {translateHealthCondition(c.simulated_health_status, language)}
                               </span>
                             </td>
                           </tr>
@@ -833,7 +837,7 @@ export default function SimulationPage() {
                   <div className="rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-5 shadow-sm space-y-3">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1AA] flex items-center gap-1.5">
                       <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      Herd Scenario AI Action Plan
+                      {t("sim.herd_ai_plan", "Herd Scenario AI Action Plan")}
                     </h4>
                     <div className="space-y-2">
                       {herdResult.herd_recommendations.map((rec, idx) => (
@@ -851,7 +855,7 @@ export default function SimulationPage() {
               </>
             ) : (
               <div className="flex items-center justify-center rounded-3xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] p-12 text-slate-400 dark:text-[#A1A1AA] text-sm">
-                Select parameters to run what-if simulation.
+                {t("sim.empty_state", "Select parameters to run what-if simulation.")}
               </div>
             )}
           </div>

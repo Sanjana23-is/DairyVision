@@ -11,6 +11,7 @@ import joblib
 import numpy as np
 from sqlalchemy.orm import Session
 
+from app.core.i18n import get_user_language, translate, translate_cow_name, translate_health_cond
 from app.exceptions import ExplainabilityNotFound, ExplainabilityValidationError
 from app.models import AnomalyRecord, Cow, DailyObservation, Farm, MilkPrediction
 from app.models.explainability_result import ExplainabilityResult
@@ -33,36 +34,46 @@ FEATURE_NAME_MAP = {
     "body_temperature_c": "Body Temperature (°C)",
     "body_condition_score": "Body Condition Score",
     "health_condition": "Health Condition Status",
+    "health_status": "Cow Health Status",
 }
 
 
-def get_display_feature_name(feat_key: str) -> str:
+def get_display_feature_name(feat_key: str, lang: str = "en") -> str:
+    msg_key = f"feat.{feat_key}"
+    translated = translate(msg_key, lang)
+    if translated != msg_key:
+        return translated
     return FEATURE_NAME_MAP.get(feat_key, feat_key.replace("_", " ").title())
 
 
-def format_feature_value(feat_key: str, value: Optional[float]) -> str:
+def format_feature_value(feat_key: str, value: Optional[float], lang: str = "en") -> str:
     if value is None:
         return "—"
     if feat_key == "thi":
         return f"{value:.1f} THI"
     if feat_key in ("feed", "weight"):
-        return f"{value:.1f} kg"
+        unit = {"hi": "किग्रा", "mr": "किग्रॅ", "pa": "ਕਿਲੋ", "gu": "કિગ્રા", "kn": "ಕೆಜಿ"}.get(lang, "kg")
+        return f"{value:.1f} {unit}"
     if feat_key in ("milk_output", "milk_lag_1d", "rolling_avg_7d"):
-        return f"{value:.1f} L"
+        unit = {"hi": "ली", "mr": "ली", "pa": "ਲੀ", "gu": "લી", "kn": "ಲೀ"}.get(lang, "L")
+        return f"{value:.1f} {unit}"
     if feat_key == "age":
-        return f"{value:.1f} yrs"
+        unit = {"hi": "वर्ष", "mr": "वर्षे", "pa": "ਸਾਲ", "gu": "વર્ષ", "kn": "ವರ್ಷ"}.get(lang, "yrs")
+        return f"{value:.1f} {unit}"
     if feat_key == "body_temperature_c":
         return f"{value:.1f} °C"
+    if feat_key == "health_status":
+        return translate("val.sick_issue", lang) if value >= 0.5 else translate("val.healthy", lang)
     return f"{value:.2f}"
 
 
-def format_impact_description(shap_val: float) -> str:
+def format_impact_description(shap_val: float, lang: str = "en") -> str:
     abs_val = abs(shap_val)
     if shap_val > 0.05:
-        return f"+{abs_val:.2f} L/day model-estimated contribution"
+        return translate("exp.impact_pos", lang, val=f"{abs_val:.2f}")
     elif shap_val < -0.05:
-        return f"-{abs_val:.2f} L/day model-estimated contribution"
-    return "Neutral model contribution"
+        return translate("exp.impact_neg", lang, val=f"{abs_val:.2f}")
+    return translate("exp.impact_neutral", lang)
 
 
 class ExplainabilityService:
@@ -107,54 +118,140 @@ class ExplainabilityService:
         m.update(arr.encode("utf-8"))
         return m.hexdigest()
 
+    def _localize_cached_result(
+        self,
+        cached: ExplainabilityResult,
+        lang: str,
+        cow: Optional[Cow] = None,
+        obs: Optional[DailyObservation] = None,
+        prediction: Optional[MilkPrediction] = None,
+    ) -> ExplainabilityResult:
+        if lang == "en":
+            return cached
+        details = dict(cached.details or {})
+        raw_features = details.get("features") or []
+        localized_features = []
+        for f in raw_features:
+            if not isinstance(f, dict):
+                continue
+            nf = dict(f)
+            fk = nf.get("feature", "")
+            val = nf.get("value")
+            sv = float(nf.get("shap_value") or 0.0)
+            nf["display_name"] = get_display_feature_name(fk, lang=lang)
+            if isinstance(val, (int, float)):
+                nf["value_formatted"] = format_feature_value(fk, float(val), lang=lang)
+            nf["impact_description"] = format_impact_description(sv, lang=lang)
+            localized_features.append(nf)
+
+        top_positive = [f for f in localized_features if (f.get("shap_value") or 0) > 0][:5]
+        top_negative = [f for f in localized_features if (f.get("shap_value") or 0) < 0][:5]
+
+        cow_name = (cow.name or cow.tag_id) if cow else details.get("cow_name")
+        cow_status = getattr(cow, "status", None) if cow else None
+        obs_cond = getattr(obs, "health_condition", None) if obs else None
+        pred_yield = float(prediction.predicted_milk_yield) if prediction else details.get("predicted_yield")
+
+        details["features"] = localized_features
+        details["summary_narrative"] = self._generate_narrative(
+            pred_yield,
+            top_positive,
+            top_negative,
+            cow_name,
+            cow_status=cow_status,
+            health_condition=obs_cond,
+            lang=lang,
+        )
+        details["actionable_advice"] = self._generate_actionable_advice(top_negative, lang=lang)
+
+        return ExplainabilityResult(
+            id=cached.id,
+            prediction_id=cached.prediction_id,
+            fingerprint=cached.fingerprint,
+            owner_id=cached.owner_id,
+            observation_id=cached.observation_id,
+            cow_id=cached.cow_id,
+            farm_id=cached.farm_id,
+            model_version=cached.model_version,
+            details=details,
+            top_positive=top_positive,
+            top_negative=top_negative,
+            computed_at=cached.computed_at,
+        )
+
     def _generate_narrative(
         self,
         predicted_yield: Optional[float],
         top_positive: List[dict],
         top_negative: List[dict],
         cow_name: Optional[str] = None,
+        cow_status: Optional[str] = None,
+        health_condition: Optional[str] = None,
+        lang: str = "en",
     ) -> str:
-        subject = f"For cow '{cow_name}'" if cow_name else "For this cow"
-        
+        loc_cow = translate_cow_name(cow_name, lang) if cow_name else None
+        subject = (
+            translate("exp.subject_cow_named", lang, cow=loc_cow)
+            if loc_cow
+            else translate("exp.subject_cow_default", lang)
+        )
+
         if top_negative and abs(top_negative[0]["shap_value"]) > 0.05:
             top_neg = top_negative[0]
             val_str = f" ({top_neg['value_formatted']})" if top_neg.get("value_formatted") else ""
-            return (
-                f"{top_neg['display_name']}{val_str} is the strongest factor lowering the model's predicted yield, "
-                f"contributing approximately {top_neg['shap_value']:.1f} L/day relative to the model baseline."
+            base = translate(
+                "exp.neg_driver",
+                lang,
+                name=top_neg["display_name"],
+                val=val_str,
+                shap=f"{top_neg['shap_value']:.1f}",
             )
         elif top_positive and top_positive[0]["shap_value"] > 0.05:
             top_pos = top_positive[0]
             val_str = f" ({top_pos['value_formatted']})" if top_pos.get("value_formatted") else ""
-            return (
-                f"{top_pos['display_name']}{val_str} is the strongest factor supporting the model's predicted yield, "
-                f"contributing approximately +{top_pos['shap_value']:.1f} L/day relative to the model baseline."
+            base = translate(
+                "exp.pos_driver",
+                lang,
+                name=top_pos["display_name"],
+                val=val_str,
+                shap=f"{top_pos['shap_value']:.1f}",
             )
+        else:
+            base = translate("exp.baseline_note", lang, subject=subject)
 
-        return (
-            f"{subject}, predicted yield matches normal baseline production expectations with no major "
-            "model-estimated environmental or feed penalties."
-        )
+        norm_status = (cow_status or "").strip().lower()
+        norm_cond = (health_condition or "").strip().lower()
+        has_cond = bool(norm_cond) and norm_cond not in ("normal", "healthy")
 
-    def _generate_actionable_advice(self, top_negative: List[dict]) -> str:
+        if norm_status == "sick" or has_cond:
+            who = f"'{loc_cow}'" if loc_cow else translate("exp.subject_cow_default", lang)
+            loc_cond = translate_health_cond(norm_cond, lang) if lang != "en" else norm_cond
+            if norm_status == "sick" and has_cond:
+                status_note = translate("exp.sick_with_cond", lang, who=who, cond=loc_cond)
+            elif norm_status == "sick":
+                status_note = translate("exp.sick_only", lang, who=who)
+            else:
+                status_note = translate("exp.cond_only", lang, who=who, cond=loc_cond)
+            return f"{base} {status_note}"
+
+        return base
+
+    def _generate_actionable_advice(self, top_negative: List[dict], lang: str = "en") -> str:
         if not top_negative or abs(top_negative[0]["shap_value"]) <= 0.05:
-            return (
-                "Production is currently within the model's expected range. "
-                "Continue monitoring feed, health, and environmental conditions."
-            )
+            return translate("exp.advice_neutral", lang)
 
         top_feat = top_negative[0].get("feature", "").lower()
 
         if top_feat in ("thi", "temperature", "humidity", "temp_humidity_interaction", "thi_squared", "feed_thi_interaction"):
-            return "Review cooling conditions during the hottest part of the day and ensure adequate access to fresh water and shade."
+            return translate("exp.advice_heat", lang)
         elif top_feat in ("feed", "feed_quantity_kg"):
-            return "Review the current feed intake and ration consistency with the farm's feeding plan."
+            return translate("exp.advice_feed", lang)
         elif top_feat in ("body_condition_score", "weight", "age"):
-            return "Monitor body condition and review whether the current nutrition plan is appropriate for the lactation stage."
-        elif top_feat in ("body_temperature_c", "health_condition", "symptoms"):
-            return "Check the cow for signs of discomfort or health stress and consider a closer herd health assessment."
+            return translate("exp.advice_bcs", lang)
+        elif top_feat in ("body_temperature_c", "health_condition", "health_status", "symptoms"):
+            return translate("exp.advice_health", lang)
 
-        return "Continue monitoring herd conditions. No specific management action was identified from the available model information."
+        return translate("exp.advice_neutral", lang)
 
     def explain(
         self,
@@ -177,7 +274,10 @@ class ExplainabilityService:
 
             cached_by_prediction = self.repo.get_by_prediction_id(prediction_id)
             if cached_by_prediction is not None:
-                return cached_by_prediction
+                lang = get_user_language(self.db, user_id)
+                obs_c = self.db.get(DailyObservation, prediction.observation_id) if getattr(prediction, "observation_id", None) else None
+                cow_c = self.db.get(Cow, obs_c.cow_id) if obs_c else (self.db.get(Cow, prediction.cow_id) if getattr(prediction, "cow_id", None) else None)
+                return self._localize_cached_result(cached_by_prediction, lang, cow=cow_c, obs=obs_c, prediction=prediction)
 
             if getattr(prediction, "observation_id", None) is None:
                 raise ExplainabilityValidationError("Prediction has no linked observation and no feature_vector provided")
@@ -227,7 +327,8 @@ class ExplainabilityService:
         fingerprint = self._fingerprint(model_version, ordered)
         cached = self.repo.get_by_fingerprint(fingerprint)
         if cached is not None:
-            return cached
+            lang = get_user_language(self.db, user_id)
+            return self._localize_cached_result(cached, lang, cow=cow, obs=obs, prediction=prediction)
 
         # Compute SHAP values
         vals = None
@@ -259,6 +360,7 @@ class ExplainabilityService:
         ensure_project_root_on_path()
         from config import ALL_FEATURES as CF
 
+        lang = get_user_language(self.db, user_id)
         features = []
         for i, feat in enumerate(CF):
             v = float(getattr(fv, feat))
@@ -271,12 +373,12 @@ class ExplainabilityService:
             features.append(
                 {
                     "feature": feat,
-                    "display_name": get_display_feature_name(feat),
+                    "display_name": get_display_feature_name(feat, lang=lang),
                     "value": v,
-                    "value_formatted": format_feature_value(feat, v),
+                    "value_formatted": format_feature_value(feat, v, lang=lang),
                     "shap_value": sv,
                     "impact_direction": direction,
-                    "impact_description": format_impact_description(sv),
+                    "impact_description": format_impact_description(sv, lang=lang),
                 }
             )
 
@@ -288,9 +390,19 @@ class ExplainabilityService:
         top_negative = [f for f in features_sorted if f["shap_value"] < 0][:5]
 
         cow_name = cow.name or cow.tag_id if cow else None
+        cow_status = getattr(cow, "status", None) if cow else None
+        obs_health_condition = getattr(obs, "health_condition", None) if obs else None
         pred_yield = float(prediction.predicted_milk_yield) if prediction else None
-        narrative = self._generate_narrative(pred_yield, top_positive, top_negative, cow_name)
-        advice = self._generate_actionable_advice(top_negative)
+        narrative = self._generate_narrative(
+            pred_yield,
+            top_positive,
+            top_negative,
+            cow_name,
+            cow_status=cow_status,
+            health_condition=obs_health_condition,
+            lang=lang,
+        )
+        advice = self._generate_actionable_advice(top_negative, lang=lang)
 
         result = ExplainabilityResult(
             prediction_id=prediction_id,
@@ -329,6 +441,7 @@ class ExplainabilityService:
         if anomaly.owner_id != user_id:
             raise PermissionError("User does not own this anomaly record")
 
+        lang = get_user_language(self.db, user_id)
         cow = self.db.get(Cow, anomaly.cow_id)
         cow_name = cow.name or cow.tag_id if cow else "Cow"
         tags = anomaly.issue_tags if isinstance(anomaly.issue_tags, list) else []
@@ -339,8 +452,8 @@ class ExplainabilityService:
         for k, v in details.items():
             if k in ("anomaly_score",):
                 continue
-            display = get_display_feature_name(k)
-            val_fmt = format_feature_value(k, float(v) if isinstance(v, (int, float)) else None)
+            display = get_display_feature_name(k, lang=lang)
+            val_fmt = format_feature_value(k, float(v) if isinstance(v, (int, float)) else None, lang=lang)
             features.append(
                 {
                     "feature": k,
@@ -350,21 +463,20 @@ class ExplainabilityService:
                     "shap_value": anomaly.anomaly_score if "Drop" in display or "Stress" in display else -0.1,
                     "rank": idx,
                     "impact_direction": "Negative" if anomaly.severity != "Normal" else "Neutral",
-                    "impact_description": f"Contributed to {anomaly.severity} anomaly risk",
+                    "impact_description": translate("exp.anom_contrib", lang, sev=anomaly.severity),
                 }
             )
             idx += 1
 
         score_pct = int(round(anomaly.anomaly_score * 100)) if anomaly.anomaly_score is not None else 0
         narrative = (
-            f"Cow '{cow_name}' was flagged with a {anomaly.severity} anomaly (Risk Score: {score_pct}%). "
-            f"Primary factors include: {', '.join(tags)}."
+            translate("exp.anom_narrative", lang, cow=cow_name, sev=anomaly.severity, score=score_pct, tags=", ".join(tags))
             if tags
-            else f"Cow '{cow_name}' shows normal behavior patterns."
+            else translate("exp.anom_normal", lang, cow=cow_name)
         )
 
         top_neg = [f for f in features if f["impact_direction"] == "Negative"]
-        advice = self._generate_actionable_advice(top_neg)
+        advice = self._generate_actionable_advice(top_neg, lang=lang)
 
         return {
             "id": anomaly.id,

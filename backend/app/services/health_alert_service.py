@@ -8,6 +8,7 @@ from typing import Any, Optional
 from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
+from app.core.i18n import get_user_language, translate, translate_cow_name, translate_health_cond
 from app.repositories.health_alert_repository import HealthAlertRepository
 from app.models import HealthAlert, MilkPrediction, DailyObservation, Cow, Farm, WeatherLog
 from app.schemas.feature import FeatureVector
@@ -30,8 +31,10 @@ class HealthAlertService:
         return cow
 
     def enrich_health_alert_response(self, alert: HealthAlert) -> HealthAlertResponse:
+        lang = get_user_language(self.db, getattr(alert, "owner_id", None))
         cow = self.db.get(Cow, alert.cow_id)
-        cow_name = (cow.name or cow.tag_id) if (cow and (cow.name or cow.tag_id)) else "Unknown cow"
+        raw_cow_name = (cow.name or cow.tag_id) if (cow and (cow.name or cow.tag_id)) else "Unknown cow"
+        cow_name = translate_cow_name(raw_cow_name, lang)
 
 
         obs = self.db.get(DailyObservation, alert.observation_id) if alert.observation_id else None
@@ -47,40 +50,37 @@ class HealthAlertService:
 
         # Derive Farmer-Facing Risk Display Name (never expose raw 'composite')
         if "heat" in atype_lower or "heat" in desc_lower:
-            risk_display_name = "Heat Stress"
+            risk_key = "heat"
+            risk_display_name = translate("alert.name_heat", lang)
         elif "temp" in atype_lower or "fever" in atype_lower or "fever" in desc_lower or "temperature" in desc_lower or (obs and obs.body_temperature_c and obs.body_temperature_c > 39.5):
-            risk_display_name = "High Temperature"
+            risk_key = "temp"
+            risk_display_name = translate("alert.name_temp", lang)
         elif "milk" in atype_lower or "milk" in desc_lower or (pred and obs and obs.milk_produced_liters is not None):
-            risk_display_name = "Milk Production Drop"
+            risk_key = "milk"
+            risk_display_name = translate("alert.name_milk", lang)
         else:
-            risk_display_name = "Health Condition"
+            risk_key = "cond"
+            risk_display_name = translate("alert.name_cond", lang)
 
         # Observation Date
         obs_date_str = obs.observation_date.strftime("%d %b %Y") if obs and obs.observation_date else alert.created_at.strftime("%d %b %Y")
 
         # Farmer-Facing Why Explanation (Never expose raw debug strings like heat_score=0.47)
-        if alert.description and "heat_score=" not in alert.description and "milk_score=" not in alert.description:
+        if lang == "en" and alert.description and "heat_score=" not in alert.description and "milk_score=" not in alert.description:
             why_explanation = alert.description
         else:
-            parts = []
-            if risk_display_name == "Heat Stress":
+            if risk_key == "heat":
                 thi_val = f" (THI {weather.thi:.1f})" if weather and weather.thi else ""
-                parts.append(f"{cow_name} has experienced elevated heat-stress conditions during recent monitoring{thi_val}.")
-                parts.append("High heat stress reduces feed intake, lowers milk production, and increases animal stress.")
-            elif risk_display_name == "High Temperature":
-                temp_val = f" ({obs.body_temperature_c:.1f} °C)" if obs and obs.body_temperature_c else " above normal range"
-                parts.append(f"{cow_name} recorded an elevated body temperature{temp_val}.")
-                parts.append("Elevated body temperature can be a sign of fever or acute infection and should be checked by a veterinarian.")
-            elif risk_display_name == "Milk Production Drop":
+                why_explanation = translate("alert.why_heat", lang, cow=cow_name, thi=thi_val)
+            elif risk_key == "temp":
+                temp_val = f" ({obs.body_temperature_c:.1f} °C)" if obs and obs.body_temperature_c else ""
+                why_explanation = translate("alert.why_temp", lang, cow=cow_name, temp=temp_val)
+            elif risk_key == "milk":
                 yield_val = f" ({obs.milk_produced_liters:.1f} L/day)" if obs and obs.milk_produced_liters is not None else ""
-                parts.append(f"{cow_name}'s milk yield{yield_val} dropped compared with expected production baseline.")
-                parts.append("Yield drops can be caused by health conditions, nutritional deficiencies, or heat stress.")
+                why_explanation = translate("alert.why_milk", lang, cow=cow_name, milk=yield_val)
             else:
-                cond_val = f" ({obs.health_condition.capitalize()})" if obs and obs.health_condition and obs.health_condition != "normal" else ""
-                parts.append(f"{cow_name} was recorded with an abnormal health condition{cond_val} during recent observation.")
-                parts.append("Abnormal health conditions can affect animal welfare and milk yield.")
-
-            why_explanation = " ".join(parts)
+                cond_val = f" ({translate_health_cond(obs.health_condition, lang)})" if obs and obs.health_condition and obs.health_condition != "normal" else ""
+                why_explanation = translate("alert.why_cond", lang, cow=cow_name, cond=cond_val)
 
         # Structured Evidence Dictionary (Only include existing measurements!)
         evidence: dict[str, Any] = {}
@@ -88,20 +88,20 @@ class HealthAlertService:
         if weather and getattr(weather, "thi", None) is not None:
             try:
                 thi_num = float(getattr(weather, "thi"))
-                thi_label = "High Heat Stress" if thi_num >= 78.0 else ("Moderate Heat Stress" if thi_num >= 75.0 else "Mild Stress")
-                evidence["Heat Stress Index (THI)"] = f"{thi_num:.1f} ({thi_label})"
+                thi_label = translate("alert.thi_high", lang) if thi_num >= 78.0 else (translate("alert.thi_mod", lang) if thi_num >= 75.0 else translate("alert.thi_mild", lang))
+                evidence[translate("ev.thi", lang)] = f"{thi_num:.1f} ({thi_label})"
             except (TypeError, ValueError):
                 pass
 
         if obs and getattr(obs, "body_temperature_c", None) is not None:
             try:
-                evidence["Body Temperature"] = f"{float(getattr(obs, 'body_temperature_c')):.1f} °C"
+                evidence[translate("ev.body_temp", lang)] = f"{float(getattr(obs, 'body_temperature_c')):.1f} °C"
             except (TypeError, ValueError):
                 pass
 
         if obs and getattr(obs, "milk_produced_liters", None) is not None:
             try:
-                evidence["Milk Yield"] = f"{float(getattr(obs, 'milk_produced_liters')):.1f} L/day"
+                evidence[translate("ev.milk_yield", lang)] = f"{float(getattr(obs, 'milk_produced_liters')):.1f} L/day"
             except (TypeError, ValueError):
                 pass
 
@@ -112,45 +112,26 @@ class HealthAlertService:
                 if expected > 0:
                     drop_pct = int(((expected - observed) / expected) * 100)
                     if drop_pct > 0:
-                        evidence["Production vs Expected"] = f"{drop_pct}% below expected ({expected:.1f} L/day baseline)"
+                        evidence[translate("ev.prod_vs_exp", lang)] = translate("ev.prod_below", lang, pct=drop_pct, exp=f"{expected:.1f}")
             except (TypeError, ValueError):
                 pass
 
         cond = getattr(obs, "health_condition", None) if obs else None
         if isinstance(cond, str) and cond.strip() and cond.lower() != "normal":
-            evidence["Health Condition"] = cond.capitalize()
+            evidence[translate("ev.health_cond", lang)] = translate_health_cond(cond, lang)
 
         if obs and getattr(obs, "symptoms", None) and isinstance(obs.symptoms, dict) and len(obs.symptoms) > 0:
-            evidence["Recorded Symptoms"] = ", ".join(obs.symptoms.keys()).capitalize()
+            evidence[translate("ev.symptoms", lang)] = ", ".join(obs.symptoms.keys()).capitalize()
 
         if obs and getattr(obs, "observation_date", None):
-            evidence["Observation Date"] = obs.observation_date.strftime("%d %b %Y")
+            evidence[translate("ev.obs_date", lang)] = obs.observation_date.strftime("%d %b %Y")
 
         # Recommended Actions
-        if risk_display_name == "Heat Stress":
-            recommended_actions = [
-                "Ensure continuous access to cool, fresh drinking water",
-                "Provide shade, fans, or misting cooling support",
-                "Monitor cow closely during peak afternoon heat",
-            ]
-        elif risk_display_name == "High Temperature":
-            recommended_actions = [
-                "Isolate cow from herd to prevent potential contagion",
-                "Contact a veterinarian immediately for diagnosis and treatment",
-                "Provide comfortable bedding and fresh water",
-            ]
-        elif risk_display_name == "Milk Production Drop":
-            recommended_actions = [
-                "Inspect TMR quality and feed bunk access",
-                "Increase dietary energy density to support recovery",
-                "Check for underlying health or thermal stress",
-            ]
-        else:
-            recommended_actions = [
-                "Arrange a veterinary check-up promptly",
-                "Monitor feed intake and vital signs closely",
-                "Keep detailed daily observation records",
-            ]
+        recommended_actions = [
+            translate(f"alert.act_{risk_key}_1", lang),
+            translate(f"alert.act_{risk_key}_2", lang),
+            translate(f"alert.act_{risk_key}_3", lang),
+        ]
 
         return HealthAlertResponse(
             id=alert.id,
@@ -479,6 +460,7 @@ class HealthAlertService:
         return [self.enrich_health_alert_response(alert) for alert in final_alerts]
 
     def get_health_summary(self, user_id: str, farm_id: Optional[str] = None) -> dict:
+        lang = get_user_language(self.db, user_id)
         cow_query = self.db.query(Cow).filter(Cow.owner_id == user_id)
         if farm_id:
             cow_query = cow_query.filter(Cow.farm_id == farm_id)
@@ -592,7 +574,7 @@ class HealthAlertService:
             attention_cows.append(
                 {
                     "cow_id": c_id,
-                    "cow_name": (cow.name or cow.tag_id) if cow else c_id,
+                    "cow_name": translate_cow_name(cow.name or cow.tag_id, lang) if cow else c_id,
                     "alert_level": worst_level,
                     "risk_type": risk_desc,
                     "last_observed_date": last_date_str,

@@ -7,6 +7,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 
+from app.core.i18n import get_user_language, translate
 from app.models import (
     AnomalyRecord,
     Cow,
@@ -78,6 +79,7 @@ class RecommendationService:
         thi_override: Optional[float] = None,
     ) -> list[dict[str, Any]]:
         recommendations: list[dict[str, Any]] = []
+        lang = get_user_language(self.db, user_id)
 
         alert_level = getattr(health_alert, "alert_level", "Healthy")
 
@@ -115,12 +117,9 @@ class RecommendationService:
             drop_pct = f"{int(milk_drop * 100)}%"
             self._add_recommendation(
                 recommendations,
-                title="Isolate cow and arrange immediate veterinary check",
-                description="Isolate from herd to prevent contagion and contact a veterinarian immediately for diagnosis and treatment.",
-                why_reason=(
-                    f"The cow has an elevated body temperature ({temp_str}) and its milk production dropped {drop_pct} below its recent baseline. "
-                    "Together, these combined signs indicate a health issue that should be investigated promptly."
-                ),
+                title=translate("rec.vet_isolate_title", lang),
+                description=translate("rec.vet_isolate_desc", lang),
+                why_reason=translate("rec.vet_fever_milk_why", lang, temp=temp_str, drop=drop_pct),
                 category=RecommendationCategory.VETERINARY_ATTENTION,
                 priority=RecommendationPriority.HIGH,
             )
@@ -128,12 +127,9 @@ class RecommendationService:
             temp_str = f"{body_temp:.1f} °C" if body_temp else "elevated"
             self._add_recommendation(
                 recommendations,
-                title="Isolate cow and arrange immediate veterinary check",
-                description="Isolate from herd to prevent contagion and contact a veterinarian immediately.",
-                why_reason=(
-                    f"The cow's recorded body temperature is above the normal range ({temp_str}). "
-                    "This can be a sign of fever or acute infection and should be checked promptly by a veterinarian."
-                ),
+                title=translate("rec.vet_isolate_title", lang),
+                description=translate("rec.vet_isolate_desc", lang),
+                why_reason=translate("rec.vet_fever_why", lang, temp=temp_str),
                 category=RecommendationCategory.VETERINARY_ATTENTION,
                 priority=RecommendationPriority.HIGH,
             )
@@ -141,12 +137,9 @@ class RecommendationService:
             cond_str = f"'{health_cond}'" if health_cond else "abnormal symptoms"
             self._add_recommendation(
                 recommendations,
-                title="Schedule veterinary attention",
-                description="Arrange a veterinary check-up to diagnose and treat the health condition promptly.",
-                why_reason=(
-                    f"The cow was recorded with an abnormal health condition ({cond_str}) during the latest observation. "
-                    "This may indicate an illness that could affect cow health and milk production if left untreated."
-                ),
+                title=translate("rec.vet_sched_title", lang),
+                description=translate("rec.vet_sched_desc", lang),
+                why_reason=translate("rec.vet_cond_why", lang, cond=cond_str),
                 category=RecommendationCategory.VETERINARY_ATTENTION,
                 priority=RecommendationPriority.HIGH,
             )
@@ -160,36 +153,27 @@ class RecommendationService:
             thi_str = f"THI {thi:.1f}" if thi is not None else "high THI"
             self._add_recommendation(
                 recommendations,
-                title="Activate emergency heat stress cooling and shade",
-                description="Provide continuous shade, active misting/fans, and fresh cool drinking water to lower thermal stress.",
-                why_reason=(
-                    f"Recent weather conditions indicate high heat stress ({thi_str}). "
-                    "Heat stress can reduce feed intake, lower milk production, and significantly impact cow health."
-                ),
+                title=translate("rec.heat_emerg_title", lang),
+                description=translate("rec.heat_emerg_desc", lang),
+                why_reason=translate("rec.heat_emerg_why", lang, thi=thi_str),
                 category=RecommendationCategory.HEAT_STRESS_MANAGEMENT,
                 priority=RecommendationPriority.HIGH,
             )
         elif is_moderate_thi:
             self._add_recommendation(
                 recommendations,
-                title="Increase water and cooling support",
-                description="Ensure fresh water is available and monitor the herd closely for overheating.",
-                why_reason=(
-                    f"Weather monitoring indicates moderate heat stress (THI {thi:.1f}). "
-                    "Elevated temperatures cause thermal discomfort and can reduce milk yield."
-                ),
+                title=translate("rec.heat_mod_title", lang),
+                description=translate("rec.heat_mod_desc", lang),
+                why_reason=translate("rec.heat_mod_why", lang, thi=f"{thi:.1f}"),
                 category=RecommendationCategory.HEAT_STRESS_MANAGEMENT,
                 priority=RecommendationPriority.MEDIUM,
             )
         elif is_elevated_thi:
             self._add_recommendation(
                 recommendations,
-                title="Monitor heat stress and hydration",
-                description="Track water consumption and animal comfort more frequently.",
-                why_reason=(
-                    f"Weather monitoring indicates warm conditions approaching heat stress thresholds (THI {thi:.1f}). "
-                    "Increased hydration monitoring helps prevent yield loss."
-                ),
+                title=translate("rec.heat_low_title", lang),
+                description=translate("rec.heat_low_desc", lang),
+                why_reason=translate("rec.heat_low_why", lang, thi=f"{thi:.1f}"),
                 category=RecommendationCategory.HEAT_STRESS_MANAGEMENT,
                 priority=RecommendationPriority.LOW,
             )
@@ -199,12 +183,9 @@ class RecommendationService:
             drop_pct = f"{int(milk_drop * 100)}%" if milk_drop > 0 else "significant"
             self._add_recommendation(
                 recommendations,
-                title="Adjust high-energy ration for milk recovery",
-                description="Inspect TMR quality, increase dietary energy density, and ensure unhindered feed bunk access.",
-                why_reason=(
-                    f"Milk production has dropped significantly ({drop_pct} lower than expected baseline). "
-                    "This change may be associated with nutrition deficiencies, health issues, or environmental stress."
-                ),
+                title=translate("rec.feed_high_title", lang),
+                description=translate("rec.feed_high_desc", lang),
+                why_reason=translate("rec.feed_high_why", lang, drop=drop_pct),
                 category=RecommendationCategory.FEEDING_STRATEGY,
                 priority=RecommendationPriority.HIGH,
             )
@@ -212,12 +193,9 @@ class RecommendationService:
             drop_pct = f"{int(milk_drop * 100)}%"
             self._add_recommendation(
                 recommendations,
-                title="Adjust feeding and nutrition",
-                description="Evaluate feed intake and consider a slightly richer diet for the herd.",
-                why_reason=(
-                    f"Milk yield is lower than the cow's recent production baseline ({drop_pct} drop). "
-                    "Adjusting feeding and diet composition helps support yield recovery."
-                ),
+                title=translate("rec.feed_mod_title", lang),
+                description=translate("rec.feed_mod_desc", lang),
+                why_reason=translate("rec.feed_mod_why", lang, drop=drop_pct),
                 category=RecommendationCategory.FEEDING_STRATEGY,
                 priority=RecommendationPriority.MEDIUM,
             )
@@ -225,12 +203,9 @@ class RecommendationService:
         if "Unusual Feed Intake" in anomaly_tags:
             self._add_recommendation(
                 recommendations,
-                title="Inspect feed bunk palatability and freshness",
-                description="Check for feed spoilage, mycotoxins, or bunk competition.",
-                why_reason=(
-                    "The cow's recent feed intake is unusually different from its normal pattern. "
-                    "Changes in feed intake can be an early sign of health or nutrition problems."
-                ),
+                title=translate("rec.feed_bunk_title", lang),
+                description=translate("rec.feed_bunk_desc", lang),
+                why_reason=translate("rec.feed_bunk_why", lang),
                 category=RecommendationCategory.FEEDING_STRATEGY,
                 priority=RecommendationPriority.MEDIUM,
             )
@@ -244,12 +219,9 @@ class RecommendationService:
             if any(feature in ("temperature", "humidity", "thi") for feature in top_features) and not any(r["category"] == RecommendationCategory.HEAT_STRESS_MANAGEMENT.value for r in recommendations):
                 self._add_recommendation(
                     recommendations,
-                    title="Prioritize heat stress mitigation",
-                    description="Focus on cooling, ventilation, and hydration to reduce stress.",
-                    why_reason=(
-                        "AI explainability analysis identified temperature and humidity as major drivers impacting milk yield. "
-                        "Cooling support will mitigate environmental performance drag."
-                    ),
+                    title=translate("rec.shap_heat_title", lang),
+                    description=translate("rec.shap_heat_desc", lang),
+                    why_reason=translate("rec.shap_heat_why", lang),
                     category=RecommendationCategory.HEAT_STRESS_MANAGEMENT,
                     priority=RecommendationPriority.MEDIUM,
                 )
@@ -258,11 +230,9 @@ class RecommendationService:
         if not recommendations:
             self._add_recommendation(
                 recommendations,
-                title="Continue monitoring farm conditions",
-                description="No urgent recommendations identified. Keep observing feed, weather, and milk yield trends.",
-                why_reason=(
-                    "All recorded health, temperature, weather, and milk yield measurements are within expected normal bounds."
-                ),
+                title=translate("rec.general_title", lang),
+                description=translate("rec.general_desc", lang),
+                why_reason=translate("rec.general_why", lang),
                 category=RecommendationCategory.GENERAL_FARM_MANAGEMENT,
                 priority=RecommendationPriority.LOW,
             )

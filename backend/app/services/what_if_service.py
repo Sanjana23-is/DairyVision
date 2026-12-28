@@ -5,6 +5,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.i18n import get_user_language, translate, translate_cow_name
 from app.models import DailyObservation, Cow, Farm, WeatherLog, HealthAlert, FarmSettings
 from app.services.explainability_service import ExplainabilityService
 from app.services.feature_engineering_service import FeatureEngineeringService
@@ -71,6 +72,7 @@ class WhatIfService:
         daily_feed_cost_change: float,
         daily_net_benefit: float,
         currency: str = "INR",
+        lang: str = "en",
     ) -> str:
         symbol = "₹" if currency == "INR" else f"{currency} "
 
@@ -80,66 +82,35 @@ class WhatIfService:
         feed_cost_str = f"{abs(daily_feed_cost_change):.2f}"
         net_str = f"{abs(daily_net_benefit):.2f}"
         m_price_str = f"{milk_price:.2f}".rstrip("0").rstrip(".")
+        kw = dict(feed=d_feed_str, sym=symbol, fcost=feed_cost_str, milk=d_milk_str, rev=rev_str, net=net_str, mprice=m_price_str)
 
         if delta_feed_kg > 0:
             if delta_milk_l > 0:
                 if daily_net_benefit > 1.0:
-                    return (
-                        f"Adding {d_feed_str} kg of feed increases daily feed cost by {symbol}{feed_cost_str}, "
-                        f"but predicted milk yield increases by +{d_milk_str} L/day, generating +{symbol}{rev_str} in additional revenue. "
-                        f"The milk revenue exceeds the feed cost, yielding an estimated net benefit of +{symbol}{net_str}/day."
-                    )
+                    return translate("sim.fin_add_gain", lang, **kw)
                 elif daily_net_benefit < -1.0:
-                    return (
-                        f"Adding {d_feed_str} kg of feed increases daily feed cost by {symbol}{feed_cost_str}, "
-                        f"but the model predicts only +{d_milk_str} L/day additional milk, worth +{symbol}{rev_str}/day at {symbol}{m_price_str}/L. "
-                        f"The additional feed cost exceeds the milk revenue, resulting in an estimated net impact of -{symbol}{net_str}/day."
-                    )
+                    return translate("sim.fin_add_loss", lang, **kw)
                 else:
-                    return (
-                        f"Adding {d_feed_str} kg of feed costs +{symbol}{feed_cost_str}/day, which closely balances the "
-                        f"predicted +{d_milk_str} L/day milk revenue (+{symbol}{rev_str}/day), resulting in a near break-even impact."
-                    )
+                    return translate("sim.fin_add_even", lang, **kw)
             elif delta_milk_l < 0:
-                return (
-                    f"Increasing feed by {d_feed_str} kg adds +{symbol}{feed_cost_str}/day in feed cost, but predicted milk production "
-                    f"falls by {d_milk_str} L/day (-{symbol}{rev_str} revenue). The combined effect produces an estimated net impact of -{symbol}{net_str}/day."
-                )
+                return translate("sim.fin_add_drop", lang, **kw)
             else:
-                return (
-                    f"Increasing feed by {d_feed_str} kg adds +{symbol}{feed_cost_str}/day in feed cost, while predicted milk yield "
-                    f"remains unchanged ({symbol}0.00 revenue change). This results in a net daily cost of -{symbol}{net_str}/day."
-                )
+                return translate("sim.fin_add_flat", lang, **kw)
         elif delta_feed_kg == 0:
             if delta_milk_l > 0:
-                return (
-                    f"With feed intake unchanged ({symbol}0.00 feed cost delta), environmental or cooling adjustments boost "
-                    f"predicted milk yield by +{d_milk_str} L/day, producing a net financial gain of +{symbol}{net_str}/day."
-                )
+                return translate("sim.fin_same_gain", lang, **kw)
             elif delta_milk_l < 0:
-                return (
-                    f"With feed intake unchanged ({symbol}0.00 feed cost delta), environmental stress reduces predicted "
-                    f"milk production by {d_milk_str} L/day, producing an estimated revenue loss of -{symbol}{net_str}/day."
-                )
+                return translate("sim.fin_same_loss", lang, **kw)
             else:
-                return f"No change in feed intake or predicted milk yield results in a {symbol}0.00 net financial impact."
+                return translate("sim.fin_same_zero", lang, **kw)
         else:
             if delta_milk_l >= 0:
-                return (
-                    f"Reducing feed by {d_feed_str} kg saves {symbol}{feed_cost_str}/day in feed cost while predicted milk yield "
-                    f"changes by +{d_milk_str} L/day (+{symbol}{rev_str}/day revenue), yielding a net financial benefit of +{symbol}{net_str}/day."
-                )
+                return translate("sim.fin_red_gain", lang, **kw)
             else:
                 if daily_net_benefit >= 0:
-                    return (
-                        f"Reducing feed by {d_feed_str} kg saves {symbol}{feed_cost_str}/day in feed cost, which outweighs the revenue lost "
-                        f"(-{symbol}{rev_str}/day) from a {d_milk_str} L/day decline in milk yield, creating a net savings of +{symbol}{net_str}/day."
-                    )
+                    return translate("sim.fin_red_save", lang, **kw)
                 else:
-                    return (
-                        f"Reducing feed by {d_feed_str} kg saves {symbol}{feed_cost_str}/day in feed cost, but milk production drops by "
-                        f"{d_milk_str} L/day (-{symbol}{rev_str}/day revenue), causing an estimated net loss of -{symbol}{net_str}/day."
-                    )
+                    return translate("sim.fin_red_loss", lang, **kw)
 
     def _compute_financial_impact(
         self,
@@ -148,8 +119,10 @@ class WhatIfService:
         delta_feed_kg: float,
         override_milk_price: Optional[float] = None,
         override_feed_cost: Optional[float] = None,
+        lang: Optional[str] = None,
     ) -> FinancialImpact:
         """Transparent financial calculation layer converting yield/feed deltas into economic estimates."""
+        lang = lang or get_user_language(self.db, None)
         settings = None
         if farm_id:
             settings = self.db.query(FarmSettings).filter(FarmSettings.farm_id == farm_id).first()
@@ -200,6 +173,7 @@ class WhatIfService:
             daily_feed_cost_change=daily_feed_cost_change,
             daily_net_benefit=daily_net_benefit,
             currency=currency,
+            lang=lang,
         )
 
         return FinancialImpact(
@@ -371,10 +345,12 @@ class WhatIfService:
 
         delta_milk = float(scenario_prediction - current_prediction)
         delta_feed = float((scenario_features.feed or 0.0) - (current_features.feed or 0.0))
+        lang = get_user_language(self.db, user_id)
         fin_impact = self._compute_financial_impact(
             farm_id=cow.farm_id,
             delta_milk_l=delta_milk,
             delta_feed_kg=delta_feed,
+            lang=lang,
         )
 
         return WhatIfResponse(
@@ -404,7 +380,9 @@ class WhatIfService:
     def run_cow_what_if(self, user_id: str, cow_id: str, request: CowWhatIfRequest) -> CowWhatIfResponse:
         """Run read-only What-If simulation for a specific individual cow by cow_id."""
         cow, farm = self._validate_cow_and_farm(user_id, cow_id)
+        lang = get_user_language(self.db, user_id)
         cow_name = cow.name or f"Cow {cow.tag_id}"
+        loc_cow_name = translate_cow_name(cow_name, lang)
 
         breed_str = None
         if cow.breed:
@@ -506,21 +484,21 @@ class WhatIfService:
         explanation_parts = []
         if delta_yield > 0:
             explanation_parts.append(
-                f"{cow_name}'s predicted milk production increases by +{delta_yield:.1f} L/day (+{pct_change:.1f}%) under this scenario."
+                translate("sim.inc", lang, cow=loc_cow_name, delta=f"{delta_yield:.1f}", pct=f"{pct_change:.1f}")
             )
         elif delta_yield < 0:
             explanation_parts.append(
-                f"{cow_name}'s predicted milk production decreases by {abs(delta_yield):.1f} L/day ({pct_change:.1f}%) due to environmental heat stress."
+                translate("sim.dec", lang, cow=loc_cow_name, delta=f"{abs(delta_yield):.1f}", pct=f"{pct_change:.1f}")
             )
         else:
-            explanation_parts.append(f"{cow_name}'s predicted milk production remains steady at {sim_pred:.1f} L/day.")
+            explanation_parts.append(translate("sim.steady", lang, cow=loc_cow_name, pred=f"{sim_pred:.1f}"))
 
         if calc_thi >= 78.0:
-            explanation_parts.append(f"Simulated THI ({calc_thi:.1f}) places {cow_name} in elevated thermal stress.")
+            explanation_parts.append(translate("sim.thi_high", lang, thi=f"{calc_thi:.1f}", cow=loc_cow_name))
             if request.scenario.cooling_intervention_thi_reduction:
-                explanation_parts.append("Active cooling reduces heat stress impact and recovers milk yield.")
+                explanation_parts.append(translate("sim.cooling_yes", lang))
             else:
-                explanation_parts.append("Adding cooling fans or shade is recommended to mitigate yield decline.")
+                explanation_parts.append(translate("sim.cooling_no", lang))
 
         explanation_summary = " ".join(explanation_parts)
 
@@ -544,6 +522,7 @@ class WhatIfService:
             delta_feed_kg=delta_feed,
             override_milk_price=request.scenario.override_milk_price_per_liter,
             override_feed_cost=request.scenario.override_feed_cost_per_kg,
+            lang=lang,
         )
 
         return CowWhatIfResponse(
@@ -574,6 +553,7 @@ class WhatIfService:
         if request.farm_id:
             query = query.filter(Cow.farm_id == request.farm_id)
 
+        lang = get_user_language(self.db, user_id)
         cows = query.all()
         if not cows:
             fin_impact = self._compute_financial_impact(
@@ -582,6 +562,7 @@ class WhatIfService:
                 delta_feed_kg=0.0,
                 override_milk_price=request.scenario.override_milk_price_per_liter,
                 override_feed_cost=request.scenario.override_feed_cost_per_kg,
+                lang=lang,
             )
             return HerdWhatIfResponse(
                 farm_id=request.farm_id,
@@ -712,8 +693,8 @@ class WhatIfService:
         if total_delta > 0:
             herd_recs.append(
                 RecommendationItem(
-                    title="Positive Production Gain Expected",
-                    description=f"Simulated scenario boosts herd milk output by +{total_delta:.1f} L/day (+{total_pct:.1f}%).",
+                    title=translate("sim.herd_gain_title", lang),
+                    description=translate("sim.herd_gain_desc", lang, delta=f"{total_delta:.1f}", pct=f"{total_pct:.1f}"),
                     category="Production Optimization",
                     priority="Medium",
                     recommendation_type="Action",
@@ -722,8 +703,8 @@ class WhatIfService:
         elif total_delta < 0:
             herd_recs.append(
                 RecommendationItem(
-                    title="Heat Stress Production Loss Warning",
-                    description=f"Simulated environmental stress reduces herd output by {total_delta:.1f} L/day ({total_pct:.1f}%). Activate shade and cooling fans.",
+                    title=translate("sim.herd_loss_title", lang),
+                    description=translate("sim.herd_loss_desc", lang, delta=f"{total_delta:.1f}", pct=f"{total_pct:.1f}"),
                     category="Heat Stress Mitigation",
                     priority="High",
                     recommendation_type="Warning",
@@ -736,6 +717,7 @@ class WhatIfService:
             delta_feed_kg=total_delta_feed,
             override_milk_price=request.scenario.override_milk_price_per_liter,
             override_feed_cost=request.scenario.override_feed_cost_per_kg,
+            lang=lang,
         )
 
         return HerdWhatIfResponse(
