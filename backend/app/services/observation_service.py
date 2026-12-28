@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.exceptions import (
     ObservationForbidden,
-    ObservationNotFound,
     ObservationValidationError,
     WeatherNotFound,
 )
@@ -164,7 +163,7 @@ class ObservationService:
         prediction_id = None
         try:
             from app.services.prediction_service import PredictionService
-            pred_svc = PredictionService(self.db)
+            pred_svc = PredictionService(self.db, weather_service=self.weather_service)
             pred = pred_svc.predict_for_observation(user_id, observation.id)
             if pred:
                 prediction_id = pred.id

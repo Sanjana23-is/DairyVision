@@ -7,6 +7,7 @@ export type DashboardSummary = {
   active_cow_count?: number;
   total_daily_observations?: number;
   total_milk_produced?: number;
+  todays_milk_produced?: number;
   average_milk_per_cow?: number;
   active_recommendations?: number;
   prediction_accuracy?: number;
@@ -56,6 +57,7 @@ export type DashboardTrends = {
   milk_yield_trends: Array<{
     date: string;
     average_predicted_milk_yield: number;
+    total_predicted_milk_yield?: number;
     prediction_count: number;
   }>;
   health_alert_trends: Array<{

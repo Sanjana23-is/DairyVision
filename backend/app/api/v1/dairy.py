@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -120,6 +119,17 @@ def update_farm(
                 farm.latitude, farm.longitude = coords
                 db.commit()
                 db.refresh(farm)
+        except Exception:
+            pass
+
+    if location_changed or coords_explicitly_given:
+        try:
+            from app.services.prediction_service import PredictionService
+            from app.services.weather_service import WeatherService
+
+            PredictionService(
+                db, weather_service=WeatherService(db)
+            ).backfill_missing_predictions_for_farm(user_id=user_id, farm_id=farm.id, days=30)
         except Exception:
             pass
 

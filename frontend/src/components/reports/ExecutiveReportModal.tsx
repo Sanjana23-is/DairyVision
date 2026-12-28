@@ -57,8 +57,8 @@ export default function ExecutiveReportModal({
 
   const activeCowCount = summary?.active_cow_count ?? summary?.total_cow_count ?? 0;
   const actualMilkToday =
+    summary?.todays_milk_produced ??
     summary?.total_milk_produced ??
-    trends?.observation_trends?.slice(-1)[0]?.total_milk_produced ??
     0;
 
   const temp = summary?.todays_weather?.temperature ?? 26.0;
@@ -276,8 +276,8 @@ export default function ExecutiveReportModal({
                         <td className="p-3 font-bold text-slate-900 dark:text-[#F4F4F5]">{formatLocalizedDate(row.date, language)}</td>
                         <td className="p-3 font-black text-sky-950 dark:text-emerald-400">{row.total_milk_produced.toFixed(1)} {lShort}</td>
                         <td className="p-3 text-slate-700 dark:text-[#F4F4F5]">
-                          {predRow?.average_predicted_milk_yield
-                            ? `${predRow.average_predicted_milk_yield.toFixed(1)} ${lShort}`
+                          {(predRow?.total_predicted_milk_yield ?? predRow?.average_predicted_milk_yield) != null
+                            ? `${(predRow!.total_predicted_milk_yield ?? predRow!.average_predicted_milk_yield)!.toFixed(1)} ${lShort}`
                             : t("common.na", "N/A")}
                         </td>
                         <td className="p-3 text-slate-600 dark:text-[#A1A1AA]">{t("rep.logs_unit", "{count} logs", { count: row.observation_count })}</td>

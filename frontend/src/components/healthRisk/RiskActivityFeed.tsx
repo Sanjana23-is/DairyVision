@@ -49,19 +49,6 @@ export const RiskActivityFeed: React.FC<RiskActivityFeedProps> = ({
     });
   }, [cases, activeTab, search, severityFilter, statusFilter]);
 
-  function formatDate(iso: string) {
-    try {
-      const d = new Date(iso);
-      return d.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return iso;
-    }
-  }
-
   function renderSourceBadges(sources: RiskSource[]) {
     return (
       <div className="flex flex-wrap gap-1">

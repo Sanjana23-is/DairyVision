@@ -72,19 +72,6 @@ export const UnifiedRiskDetailModal: React.FC<UnifiedRiskDetailModalProps> = ({
   }
   const uniqueActions = Array.from(new Set(actionList));
 
-  function formatDate(iso: string) {
-    try {
-      const d = new Date(iso);
-      return d.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return iso;
-    }
-  }
-
   function renderSourceBadge(src: RiskSource) {
     switch (src) {
       case "AI Anomaly":

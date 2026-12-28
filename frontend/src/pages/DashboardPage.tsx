@@ -73,29 +73,24 @@ export function DashboardPage() {
   // Metrics Calculations
   const activeCowCount = summary?.active_cow_count ?? summary?.total_cow_count ?? 0;
   
-  // Today's actual milk produced
+  // Today's actual milk produced (strictly today, never multi-day sums or stale days)
   const actualMilkToday = useMemo(() => {
-    if (typeof summary?.total_milk_produced === "number" && summary.total_milk_produced > 0) {
+    if (typeof summary?.todays_milk_produced === "number") {
+      return summary.todays_milk_produced;
+    }
+    if (typeof summary?.total_milk_produced === "number") {
       return summary.total_milk_produced;
     }
-    const lastObs = trends?.observation_trends?.slice(-1)[0];
-    return lastObs?.total_milk_produced ?? 0;
-  }, [summary, trends]);
+    return 0;
+  }, [summary]);
 
-  // Expected milk yield today
+  // Expected milk yield today (strictly today's deduplicated cow predictions)
   const expectedMilkToday = useMemo(() => {
     if (summary?.todays_milk_predictions && summary.todays_milk_predictions.length > 0) {
       return summary.todays_milk_predictions.reduce((acc, p) => acc + (p.predicted_milk_yield || 0), 0);
     }
-    if (typeof summary?.average_predicted_milk_yield === "number" && activeCowCount > 0) {
-      return summary.average_predicted_milk_yield * activeCowCount;
-    }
-    const lastPred = trends?.milk_yield_trends?.slice(-1)[0];
-    if (lastPred?.average_predicted_milk_yield && activeCowCount > 0) {
-      return lastPred.average_predicted_milk_yield * activeCowCount;
-    }
     return 0;
-  }, [summary, trends, activeCowCount]);
+  }, [summary]);
 
   // Health alerts count
   const activeAlertsCount = healthAlerts.length || summary?.active_health_alerts?.length || 0;
@@ -109,7 +104,10 @@ export function DashboardPage() {
 
     const predTrendMap = new Map<string, number>();
     trends?.milk_yield_trends?.forEach((item) => {
-      const totalPred = (item.average_predicted_milk_yield || 0) * (activeCowCount || 1);
+      const totalPred =
+        typeof item.total_predicted_milk_yield === "number"
+          ? item.total_predicted_milk_yield
+          : (item.average_predicted_milk_yield || 0) * (activeCowCount || 1);
       predTrendMap.set(String(item.date), Number(totalPred.toFixed(1)));
     });
 
@@ -345,6 +343,7 @@ export function DashboardPage() {
         onClose={() => setExecutiveReportOpen(false)}
         farmId={farmId}
         summary={summary}
+        trends={trends}
         healthAlerts={healthAlerts}
       />
     </DashboardLayout>

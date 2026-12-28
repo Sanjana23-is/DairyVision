@@ -189,9 +189,12 @@ export default function MilkProductionChart({
                 dataKey="predicted"
                 name={t("chart.predicted_target", "Predicted Target")}
                 stroke="#38bdf8"
-                strokeWidth={2}
+                strokeWidth={2.5}
                 strokeDasharray="4 4"
                 fill="url(#predGradient)"
+                connectNulls
+                dot={{ r: 3.5, fill: "#38bdf8", stroke: "#0284c7", strokeWidth: 1.5 }}
+                activeDot={{ r: 5 }}
                 isAnimationActive={true}
               />
 
@@ -203,6 +206,9 @@ export default function MilkProductionChart({
                 stroke="#10b981"
                 strokeWidth={2.5}
                 fill="url(#actualGradient)"
+                connectNulls
+                dot={{ r: 2.5, fill: "#10b981", stroke: "#059669", strokeWidth: 1.5 }}
+                activeDot={{ r: 5 }}
                 isAnimationActive={true}
               />
             </AreaChart>

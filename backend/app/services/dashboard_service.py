@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
-from typing import List
+from typing import Optional
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session, aliased, joinedload
@@ -44,17 +45,36 @@ class DashboardService:
 
     @staticmethod
     def _today() -> date:
-        """Single source of truth for "today" across all dashboard queries.
-
-        Always uses UTC so that summary figures (e.g. "today's" prediction
-        average) and trend windows (e.g. the last N days) bucket data using
-        the same day boundary, regardless of the server's local timezone.
-        """
+        """Single source of truth for "today" in UTC fallback."""
         return datetime.now(timezone.utc).date()
+
+    @classmethod
+    def _farm_today(cls, farm: Optional[Farm]) -> date:
+        """Return today's calendar date in the farm's configured timezone when valid."""
+        tz_name = getattr(farm, "timezone", None) if farm is not None else None
+        if tz_name:
+            try:
+                return datetime.now(ZoneInfo(tz_name)).date()
+            except Exception:
+                pass
+        return cls._today()
+
+    def _ensure_recent_predictions(self, user_id: str, farm_id: str, days: int = 30) -> None:
+        try:
+            from app.services.prediction_service import PredictionService
+            from app.services.weather_service import WeatherService
+
+            PredictionService(
+                self.db,
+                weather_service=WeatherService(self.db),
+            ).backfill_missing_predictions_for_farm(user_id=user_id, farm_id=farm_id, days=days)
+        except Exception:
+            pass
 
     def get_dashboard_summary(self, user_id: str, farm_id: str) -> dict:
         farm = self._get_farm(user_id, farm_id)
-        today = self._today()
+        today = self._farm_today(farm)
+        self._ensure_recent_predictions(user_id, farm_id, days=30)
 
         active_cow_count = (
             self.db.query(func.count())
@@ -74,44 +94,35 @@ class DashboardService:
             {"status": status, "count": count} for status, count in herd_counts
         ]
 
-        today_predictions = (
+        raw_today_predictions = (
             self.db.query(MilkPrediction)
             .join(Cow)
+            .outerjoin(DailyObservation, MilkPrediction.observation_id == DailyObservation.id)
             .filter(
                 Cow.farm_id == farm_id,
-                func.date(MilkPrediction.prediction_timestamp) == today,
+                func.coalesce(
+                    DailyObservation.observation_date,
+                    func.date(MilkPrediction.prediction_timestamp),
+                )
+                == today,
             )
             .order_by(MilkPrediction.prediction_timestamp.desc())
             .all()
         )
 
-        if not today_predictions:
-            today_predictions = (
-                self.db.query(MilkPrediction)
-                .join(Cow)
-                .filter(Cow.farm_id == farm_id)
-                .order_by(MilkPrediction.prediction_timestamp.desc())
-                .limit(active_cow_count or 10)
-                .all()
-            )
+        # Keep only the latest prediction per cow for today so repeated runs do not double-count
+        today_predictions: list[MilkPrediction] = []
+        seen_cow_ids: set[str] = set()
+        for pred in raw_today_predictions:
+            if pred.cow_id not in seen_cow_ids:
+                seen_cow_ids.add(pred.cow_id)
+                today_predictions.append(pred)
 
         avg_yield = (
-            self.db.query(func.avg(MilkPrediction.predicted_milk_yield))
-            .join(Cow)
-            .filter(
-                Cow.farm_id == farm_id,
-                func.date(MilkPrediction.prediction_timestamp) == today,
-            )
-            .scalar()
+            sum(float(p.predicted_milk_yield or 0.0) for p in today_predictions) / len(today_predictions)
+            if today_predictions
+            else 0.0
         )
-
-        if avg_yield is None:
-            avg_yield = (
-                self.db.query(func.avg(MilkPrediction.predicted_milk_yield))
-                .join(Cow)
-                .filter(Cow.farm_id == farm_id)
-                .scalar()
-            )
 
         todays_weather = (
             self.db.query(WeatherLog)
@@ -196,16 +207,21 @@ class DashboardService:
             or 0
         )
 
-        total_milk = (
+        todays_milk = (
             self.db.query(func.coalesce(func.sum(DailyObservation.milk_produced_liters), 0.0))
             .join(Cow)
-            .filter(Cow.farm_id == farm_id)
+            .filter(
+                Cow.farm_id == farm_id,
+                DailyObservation.observation_date == today,
+            )
             .scalar()
             or 0.0
         )
 
-        total_milk_produced = float(total_milk)
-        average_milk_per_cow = float(total_milk_produced / total_cow_count) if total_cow_count else 0.0
+        todays_milk_produced = float(todays_milk)
+        total_milk_produced = todays_milk_produced
+        denom = active_cow_count or total_cow_count
+        average_milk_per_cow = float(todays_milk_produced / denom) if denom else 0.0
 
         active_recommendations = (
             self.db.query(func.count())
@@ -248,6 +264,7 @@ class DashboardService:
             "active_cow_count": int(active_cow_count),
             "total_daily_observations": int(total_daily_observations),
             "total_milk_produced": total_milk_produced,
+            "todays_milk_produced": todays_milk_produced,
             "average_milk_per_cow": average_milk_per_cow,
             "active_recommendations": int(active_recommendations),
             "prediction_accuracy": prediction_accuracy,
@@ -260,35 +277,46 @@ class DashboardService:
             "recent_observations": recent_observations,
         }
 
-    def get_milk_yield_trends(self, user_id: str, farm_id: str, days: int = 14) -> list[dict]:
+    def get_milk_yield_trends(self, user_id: str, farm_id: str, days: int = 30) -> list[dict]:
         # NOTE: does not re-validate farm access; caller must invoke
         # ensure_farm_accessible()/_get_farm() beforehand (see get_dashboard_trends).
-        today = self._today()
+        self._ensure_recent_predictions(user_id, farm_id, days=days)
+        farm = self.db.query(Farm).filter(Farm.id == farm_id).first()
+        today = self._farm_today(farm)
         window_start = today - timedelta(days=days - 1)
 
-        rows = (
+        pred_rows = (
             self.db.query(
-                func.date(MilkPrediction.prediction_timestamp).label("date"),
-                func.avg(MilkPrediction.predicted_milk_yield).label("average_predicted_milk_yield"),
-                func.count().label("prediction_count"),
+                MilkPrediction.cow_id,
+                MilkPrediction.predicted_milk_yield,
+                MilkPrediction.prediction_timestamp,
+                DailyObservation.observation_date,
             )
-            .join(Cow)
-            .filter(
-                Cow.farm_id == farm_id,
-                func.date(MilkPrediction.prediction_timestamp) >= window_start,
-            )
-            .group_by(func.date(MilkPrediction.prediction_timestamp))
-            .order_by(func.date(MilkPrediction.prediction_timestamp))
+            .join(Cow, Cow.id == MilkPrediction.cow_id)
+            .outerjoin(DailyObservation, MilkPrediction.observation_id == DailyObservation.id)
+            .filter(Cow.farm_id == farm_id)
+            .order_by(MilkPrediction.prediction_timestamp.desc())
             .all()
         )
 
+        per_date_latest: dict[date, dict[str, float]] = {}
+        for cow_id, predicted_yield, pred_ts, obs_date in pred_rows:
+            eff_date = obs_date or (pred_ts.date() if pred_ts is not None else None)
+            if eff_date is None or eff_date < window_start or eff_date > today:
+                continue
+            cow_map = per_date_latest.setdefault(eff_date, {})
+            if cow_id not in cow_map:
+                cow_map[cow_id] = float(predicted_yield or 0.0)
+
         return [
             {
-                "date": row.date,
-                "average_predicted_milk_yield": float(row.average_predicted_milk_yield or 0.0),
-                "prediction_count": int(row.prediction_count),
+                "date": d,
+                "average_predicted_milk_yield": round(sum(cow_map.values()) / len(cow_map), 2),
+                "total_predicted_milk_yield": round(sum(cow_map.values()), 2),
+                "prediction_count": len(cow_map),
             }
-            for row in rows
+            for d, cow_map in sorted(per_date_latest.items())
+            if cow_map
         ]
 
     def get_health_alert_trends(self, user_id: str, farm_id: str, days: int = 14) -> list[dict]:
@@ -325,10 +353,11 @@ class DashboardService:
             for row in rows
         ]
 
-    def get_observation_trends(self, user_id: str, farm_id: str, days: int = 14) -> list[dict]:
+    def get_observation_trends(self, user_id: str, farm_id: str, days: int = 30) -> list[dict]:
         # NOTE: does not re-validate farm access; caller must invoke
         # ensure_farm_accessible()/_get_farm() beforehand (see get_dashboard_trends).
-        today = self._today()
+        farm = self.db.query(Farm).filter(Farm.id == farm_id).first()
+        today = self._farm_today(farm)
         window_start = today - timedelta(days=days - 1)
 
         rows = (

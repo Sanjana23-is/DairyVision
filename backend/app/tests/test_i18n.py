@@ -3,8 +3,6 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timezone
 
-import pytest
-
 from app.core.i18n import (
     MESSAGES,
     SUPPORTED_LANGUAGES,

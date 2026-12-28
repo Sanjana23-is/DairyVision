@@ -1,13 +1,16 @@
 from __future__ import annotations
 
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timedelta, timezone
 import logging
 import os
+import threading
 from typing import List
+from zoneinfo import ZoneInfo
 
 import joblib
 import numpy as np
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.i18n import get_user_language, translate
@@ -16,10 +19,21 @@ from app.repositories.ownership import ensure_record_accessible
 from app.repositories.prediction_repository import PredictionRepository
 from app.schemas.feature import FeatureVector
 from app.services.feature_engineering_service import FeatureEngineeringService
-from app.models import MilkPrediction, DailyObservation, Cow, Farm
+from app.models import MilkPrediction, DailyObservation, Cow, Farm, WeatherLog
 # defer importing config until runtime to avoid import-time package resolution issues
 
 logger = logging.getLogger(__name__)
+_BACKFILL_LOCKS_GUARD = threading.Lock()
+_BACKFILL_LOCKS: dict[str, threading.Lock] = {}
+
+
+def _get_farm_backfill_lock(farm_id: str) -> threading.Lock:
+    with _BACKFILL_LOCKS_GUARD:
+        lock = _BACKFILL_LOCKS.get(farm_id)
+        if lock is None:
+            lock = threading.Lock()
+            _BACKFILL_LOCKS[farm_id] = lock
+        return lock
 
 
 class PredictionService:
@@ -69,9 +83,6 @@ class PredictionService:
 
     def predict_value(self, feature_vector: FeatureVector, lang: str = "en") -> float:
         model = self._load_model()
-        from app.core.project_paths import ensure_project_root_on_path
-        ensure_project_root_on_path()
-        from config import ALL_FEATURES as CF
         import pandas as pd
 
         feature_vals = self._feature_order(feature_vector, lang=lang)
@@ -233,3 +244,79 @@ class PredictionService:
         setattr(saved, "confidence_upper", conf_upper)
         setattr(saved, "confidence_data_status", conf_status)
         return saved
+
+    def backfill_missing_predictions_for_farm(
+        self,
+        user_id: str,
+        farm_id: str,
+        days: int = 30,
+        max_count: int = 120,
+    ) -> int:
+        """Automatically compute and persist missing predictions for eligible recent observations."""
+        lock = _get_farm_backfill_lock(farm_id)
+        with lock:
+            farm = self.db.get(Farm, farm_id)
+            if farm is None:
+                return 0
+
+            has_weather = (
+                self.db.query(WeatherLog.id).filter(WeatherLog.farm_id == farm_id).first() is not None
+            )
+            has_location = (farm.latitude is not None and farm.longitude is not None) or bool(
+                getattr(farm, "location_city", None)
+            )
+            if not has_weather and not has_location:
+                return 0
+
+            today = datetime.now(timezone.utc).date()
+            tz_name = getattr(farm, "timezone", None)
+            if tz_name:
+                try:
+                    today = datetime.now(ZoneInfo(tz_name)).date()
+                except Exception:
+                    pass
+            window_start = today - timedelta(days=days - 1)
+
+            predicted_obs_select = select(MilkPrediction.observation_id).where(
+                MilkPrediction.observation_id.isnot(None)
+            )
+
+            candidates = (
+                self.db.query(DailyObservation)
+                .join(Cow, Cow.id == DailyObservation.cow_id)
+                .filter(
+                    Cow.farm_id == farm_id,
+                    DailyObservation.owner_id == user_id,
+                    DailyObservation.observation_date >= window_start,
+                    DailyObservation.observation_date <= today,
+                    DailyObservation.feed_quantity_kg.isnot(None),
+                    ~DailyObservation.id.in_(predicted_obs_select),
+                )
+                .order_by(DailyObservation.observation_date.asc(), DailyObservation.created_at.asc())
+                .all()
+            )
+            if not candidates:
+                return 0
+
+            cow_status_by_id = {
+                c.id: (getattr(c, "status", None) or "active").strip().lower()
+                for c in self.db.query(Cow).filter(Cow.farm_id == farm_id).all()
+            }
+
+            created_count = 0
+            for obs in candidates:
+                if created_count >= max_count:
+                    break
+                if cow_status_by_id.get(obs.cow_id, "active") in ("dry", "deceased", "sold"):
+                    continue
+                try:
+                    self.predict_for_observation(user_id, obs.id)
+                    created_count += 1
+                except Exception as exc:
+                    self.db.rollback()
+                    logger.debug(
+                        "Auto-backfill prediction skipped for observation %s: %s",
+                        obs.id,
+                        str(exc),
+                    )
+            return created_count

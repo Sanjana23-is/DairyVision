@@ -33,23 +33,6 @@ export default function RecommendationDetailsModal({
     return "💡";
   }
 
-  function formatDate(isoString?: string | null): string {
-    if (!isoString) return "—";
-    try {
-      const d = new Date(isoString);
-      if (isNaN(d.getTime())) return String(isoString);
-      return d.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return String(isoString);
-    }
-  }
-
   function getWhyExplanation(rec: Recommendation): string {
     if (rec.why_reason && rec.why_reason.trim()) {
       return rec.why_reason;

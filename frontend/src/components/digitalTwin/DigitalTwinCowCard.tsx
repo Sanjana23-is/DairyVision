@@ -26,14 +26,6 @@ export default function DigitalTwinCowCard({ cowTwin }: { cowTwin: CowDigitalTwi
     scoreBar = "bg-amber-500";
   }
 
-  function formatDate(iso: string): string {
-    try {
-      return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-    } catch {
-      return iso;
-    }
-  }
-
   const healthLabel = isCritical
     ? t("status.critical", "Critical")
     : isHealthy

@@ -46,21 +46,6 @@ export type CompletePredictionRecord = {
   raw: MilkPrediction;
 };
 
-function formatPredictionDate(dateStr?: string | null): string {
-  if (!dateStr) return "Recent";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
-
 function getConfidenceDetails(conf?: number | null) {
   if (conf == null || isNaN(conf)) {
     return { label: "High Confidence", scoreText: "85%" };

@@ -34,20 +34,6 @@ type ToastMessage = {
   message: string;
 };
 
-function formatDate(dateStr: string) {
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
-
 function getHealthBadgeStyle(condition: string | null | undefined, lang: any) {
   const normalized = (condition || "").toLowerCase().trim();
   if (normalized === "fever" || normalized === "mastitis" || normalized === "critical") {

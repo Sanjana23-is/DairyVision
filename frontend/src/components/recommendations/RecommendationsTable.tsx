@@ -44,21 +44,6 @@ export default function RecommendationsTable({
     return "💡";
   }
 
-  function formatDate(isoString?: string | null): string {
-    if (!isoString) return "—";
-    try {
-      const d = new Date(isoString);
-      if (isNaN(d.getTime())) return String(isoString);
-      return d.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return String(isoString);
-    }
-  }
-
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-[#27272A] bg-white dark:bg-[#151719] shadow-sm">
       <table className="w-full table-auto">

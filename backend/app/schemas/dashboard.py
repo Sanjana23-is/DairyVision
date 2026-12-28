@@ -97,6 +97,7 @@ class DashboardSummaryResponse(BaseModel):
     active_cow_count: int
     total_daily_observations: int
     total_milk_produced: float
+    todays_milk_produced: float = 0.0
     average_milk_per_cow: float
     active_recommendations: int
     prediction_accuracy: Optional[float] = None
@@ -121,6 +122,7 @@ class CategoryDistributionItem(BaseModel):
 class DateTrendItem(BaseModel):
     date: date
     average_predicted_milk_yield: Optional[float] = None
+    total_predicted_milk_yield: Optional[float] = None
     prediction_count: Optional[int] = None
     total_alerts: Optional[int] = None
     critical_count: Optional[int] = None

@@ -127,19 +127,6 @@ export default function AnomalyDetectionPage() {
     return `${translateCowName("Cow", language)} ${cowId.slice(0, 8)}`;
   }
 
-  function formatDate(isoString: string): string {
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return isoString;
-    }
-  }
-
   return (
     <DashboardLayout>
       <div className="mx-auto max-w-7xl space-y-6">

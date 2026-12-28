@@ -41,19 +41,6 @@ export default function HealthAlertDetailsModal({
     return "🩺";
   }
 
-  function formatDate(isoString: string): string {
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return isoString;
-    }
-  }
-
   const riskKey = getRiskKey(alert);
   const riskTitle = getRiskDisplayName(riskKey);
   const isCritical = alert.alert_level === "Critical";
